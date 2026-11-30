@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { User } from './entities/user.entity';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -15,9 +16,10 @@ import { User } from './entities/user.entity';
       database: process.env.DB_NAME,
       entities: [User],
       synchronize: false,
+      
     }),
   ],
-  controllers: [AppController],
+  controllers: [AppController, HealthController],
   providers: [AppService],
 })
 export class AppModule {}

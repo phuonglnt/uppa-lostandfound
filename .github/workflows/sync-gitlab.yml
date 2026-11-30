@@ -1,0 +1,21 @@
+name: Sync to UPPA GitLab
+on:
+  push:
+    branches: ["**"]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push to GitLab
+        env:
+          GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$GITLAB_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H git.univ-pau.fr >> ~/.ssh/known_hosts
+          git push --force git@git.univ-pau.fr:ple002/uppa-lostandfound.git --all

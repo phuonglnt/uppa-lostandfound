@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { User } from './entities/user.entity';
 import { HealthController } from './health.controller';
+import { AuthModule } from './auth/auth.module';  
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { HealthController } from './health.controller';
       synchronize: false,
       
     }),
+    AuthModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

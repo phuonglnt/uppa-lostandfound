@@ -47,4 +47,27 @@ export class MailService {
 
     this.logger.log(`Verification email sent to ${email}`);
   }
+
+  // Sent once the admin approves a claim (US 8). This is the only moment the
+  // two students learn about each other: until the decision is made, neither
+  // the finder's nor the claimants' addresses are exposed anywhere.
+  async sendClaimApproved(
+    claimantEmail: string,
+    itemTitle: string,
+    finderEmail: string,
+  ): Promise<void> {
+    await this.transporter.sendMail({
+      from:
+        process.env.MAIL_FROM ?? 'UPPA Lost & Found <no-reply@univ-pau.fr>',
+      to: claimantEmail,
+      subject: `Your claim on "${itemTitle}" has been approved`,
+      text:
+        `Good news: your claim on "${itemTitle}" has been approved.\n\n` +
+        `Contact the person who found it to arrange the handover:\n` +
+        `${finderEmail}\n\n` +
+        `Please get in touch within a few days.`,
+    });
+
+    this.logger.log(`Claim approval email sent to ${claimantEmail}`);
+  }
 }

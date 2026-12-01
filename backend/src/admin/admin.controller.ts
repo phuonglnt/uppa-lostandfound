@@ -1,0 +1,86 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { UserRole } from '../entities/user.entity';
+import { AdminService } from './admin.service';
+import { RejectClaimDto } from './dto/reject-claim.dto';
+import { RequestCorrectionDto } from './dto/request-correction.dto';
+import { RequestInfoDto } from './dto/request-info.dto';
+import { ListItemsQueryDto } from './dto/list-items-query.dto';
+
+// Both guards and the role requirement sit on the class, so a route added here
+// later is protected by default. @Roles without RolesGuard in @UseGuards would
+// silently do nothing, which is why they are written next to each other.
+@Controller('admin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
+export class AdminController {
+  constructor(private readonly adminService: AdminService) {}
+
+  // GET /api/admin/items?status=PENDING
+  // The moderation queue. Defaults to PENDING, which is the work to be done.
+  @Get('items')
+  findItems(@Query() query: ListItemsQueryDto) {
+    return this.adminService.findItems(query.status ?? 'PENDING');
+  }
+
+  // PATCH /api/admin/items/:id/validate
+  @Patch('items/:id/validate')
+  validateItem(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.validateItem(id);
+  }
+
+  // PATCH /api/admin/items/:id/request-correction
+  // A reason is mandatory: the student has to know what to fix (US 5).
+  @Patch('items/:id/request-correction')
+  requestCorrection(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RequestCorrectionDto,
+  ) {
+    return this.adminService.requestCorrection(id, dto);
+  }
+
+  // GET /api/admin/items/:id/claims
+  // Every claim on one item, side by side with the finder's private note so
+  // the competing proofs can be compared against it (US 6).
+  @Get('items/:id/claims')
+  findItemClaims(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.findItemClaims(id);
+  }
+
+  // PATCH /api/admin/claims/:id/request-info
+  @Patch('claims/:id/request-info')
+  requestInfo(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RequestInfoDto,
+  ) {
+    return this.adminService.requestInfo(id, dto);
+  }
+
+  // PATCH /api/admin/claims/:id/approve
+  // Closes the item, turns down the competing claims and emails the finder's
+  // address to the winner (US 8). No body: the decision carries no arguments.
+  @Patch('claims/:id/approve')
+  approveClaim(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.approveClaim(id);
+  }
+
+  // PATCH /api/admin/claims/:id/reject
+  @Patch('claims/:id/reject')
+  rejectClaim(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RejectClaimDto,
+  ) {
+    return this.adminService.rejectClaim(id, dto);
+  }
+}

@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS claims (
     FOREIGN KEY (claimant_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Seed tài khoản Admin mặc định (email: admin@univ-pau.fr / mật khẩu: admin_password)
+-- Seed the default Admin account (email: admin@univ-pau.fr / password: admin_password)
+-- The hash below was produced by: node -e "require('bcrypt').hash('admin_password', 10).then(console.log)"
+-- Never hand-write a bcrypt string: it will look valid and still match nothing.
 INSERT IGNORE INTO users (id, email, password_hash, role, is_verified)
-VALUES (1, 'admin@univ-pau.fr', '$2b$10$f4N643rX8k0L192P591V0e93P3X5N295w2G5.736/e7P4p7/V4Y82', 'ADMIN', TRUE);
+VALUES (1, 'admin@univ-pau.fr', '$2b$10$pYGXdv0PzGl2WplmCidaDuAQejX.oOAZUzejh3.aGPapmub1z6jR.', 'ADMIN', TRUE);

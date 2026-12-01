@@ -19,6 +19,14 @@ services:
       timeout: 5s
       retries: 10
 
+  mail:
+    image: axllent/mailpit:v1.24.1
+    container_name: uppa_mail
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   backend:
     build:
       context: ./backend
@@ -36,9 +44,27 @@ services:
       DB_USER: admin
       DB_PASSWORD: admin_password
       DB_NAME: lostandfound
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      PUBLIC_URL: http://localhost:5173
+      # Development value only. In production this must come from a secret
+      # store (GitLab CI variable, Docker secret, vault) and never from git.
+      JWT_SECRET: dev_only_secret_do_not_use_in_production
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     depends_on:
       mysql:
         condition: service_healthy
+      mail:
+        condition: service_started
 
 volumes:
   mysql_data:

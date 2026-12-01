@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { Claim } from './entities/claim.entity';
 import { User } from './entities/user.entity';
 import { HealthController } from './health.controller';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { ClaimsModule } from './claims/claims.module';
 
@@ -22,6 +23,7 @@ import { ClaimsModule } from './claims/claims.module';
     }),
     AuthModule,
     ClaimsModule,
+    AdminModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

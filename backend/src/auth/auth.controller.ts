@@ -1,6 +1,7 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
+import { VerifyDto } from './dto/verify.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -12,5 +13,14 @@ export class AuthController {
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
+  }
+
+  // POST /api/auth/verify
+  // Nest answers 201 to every POST by default, which would be wrong here:
+  // this route updates an existing account rather than creating a resource.
+  @Post('verify')
+  @HttpCode(HttpStatus.OK)
+  verify(@Body() dto: VerifyDto) {
+    return this.authService.verify(dto);
   }
 }

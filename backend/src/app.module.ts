@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { Claim } from './entities/claim.entity';
 import { User } from './entities/user.entity';
 import { HealthController } from './health.controller';
-import { AuthModule } from './auth/auth.module';  
+import { AuthModule } from './auth/auth.module';
+import { ClaimsModule } from './claims/claims.module';
 
 @Module({
   imports: [
@@ -15,11 +17,11 @@ import { AuthModule } from './auth/auth.module';
       username: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      entities: [User],
+      entities: [User, Claim],
       synchronize: false,
-      
     }),
     AuthModule,
+    ClaimsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

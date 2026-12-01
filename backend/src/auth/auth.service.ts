@@ -1,16 +1,30 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
 import { MailService } from '../mail/mail.service';
+import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyDto } from './dto/verify.dto';
 
 // Cost factor for bcrypt: each +1 doubles the hashing time.
 // 10 is the usual trade-off between safety and login latency.
 const BCRYPT_ROUNDS = 10;
+
+// A real hash of a throwaway random string, compared against when the email
+// does not exist. Hashing takes about 100 ms, so skipping it for unknown
+// addresses would make those requests measurably faster and turn response
+// time into a way of discovering which accounts are registered.
+const DUMMY_HASH =
+  '$2b$10$etEnr/Yv5gKEowCAZTbCvOKgnKRsMtOsEtM5SpxfrGuKvHXj0nFnq';
 
 @Injectable()
 export class AuthService {
@@ -20,6 +34,7 @@ export class AuthService {
     @InjectRepository(User)
     private readonly users: Repository<User>,
     private readonly mail: MailService,
+    private readonly jwt: JwtService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -84,5 +99,51 @@ export class AuthService {
     this.logger.log(`Account activated for ${user.email}`);
 
     return { message: 'Your account is now active. You can sign in.' };
+  }
+
+  async login(dto: LoginDto) {
+    const user = await this.users.findOne({ where: { email: dto.email } });
+
+    // Always run one bcrypt comparison, even for an unknown address, so that
+    // every rejected login costs the same amount of time (see DUMMY_HASH).
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
+
+    // One message for "no such email" and for "wrong password". Saying which
+    // one failed would turn this endpoint into a way of testing whether an
+    // address is registered.
+    if (!user || !passwordMatches) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    // Checked only once the password is known to be correct. Reporting it
+    // earlier would reveal that the address exists to anyone guessing, while
+    // here the caller has already proved the account is theirs (US 2).
+    if (!user.isVerified) {
+      throw new UnauthorizedException(
+        'Account not activated. Check the link sent to your email address.',
+      );
+    }
+
+    // The payload is base64, not encrypted: anyone holding the token can read
+    // it. Only identity goes in, never a secret. "sub" (subject) is the
+    // standard claim for the account the token belongs to.
+    const accessToken = await this.jwt.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
+
+    this.logger.log(`Successful login for ${user.email}`);
+
+    // The role is returned separately as well, so the frontend can lay out its
+    // menus without decoding the token. It is a display hint only: every
+    // protected route re-reads the role from the signed token, never from this.
+    return {
+      access_token: accessToken,
+      user: { id: user.id, email: user.email, role: user.role },
+    };
   }
 }

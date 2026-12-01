@@ -19,6 +19,14 @@ services:
       timeout: 5s
       retries: 10
 
+  mail:
+    image: axllent/mailpit:v1.24.1
+    container_name: uppa_mail
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   backend:
     build:
       context: ./backend
@@ -36,6 +44,9 @@ services:
       DB_USER: admin
       DB_PASSWORD: admin_password
       DB_NAME: lostandfound
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      PUBLIC_URL: http://localhost:5173
     healthcheck:
       test:
         - CMD
@@ -49,6 +60,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      mail:
+        condition: service_started
 
 volumes:
   mysql_data:

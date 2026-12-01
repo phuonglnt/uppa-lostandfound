@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 
+// Resolved once at module load so the value is shared by the transporter
+// options below, which need it twice.
+const SMTP_PORT = Number(process.env.SMTP_PORT ?? 1025);
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -9,10 +13,18 @@ export class MailService {
   // Building a transporter per message would open a new socket every time.
   private readonly transporter: Transporter = createTransport({
     host: process.env.SMTP_HOST ?? 'mail',
-    port: Number(process.env.SMTP_PORT ?? 1025),
-    // Mailpit accepts plain SMTP with no credentials. A real provider
-    // would require secure: true and authentication.
-    secure: false,
+    port: SMTP_PORT,
+    // Port 465 speaks TLS from the very first byte. Port 587 (and Mailpit's
+    // 1025) start in plain text; nodemailer upgrades 587 through STARTTLS on
+    // its own, so the flag only has to describe the implicit-TLS case.
+    secure: SMTP_PORT === 465,
+    // Credentials are optional on purpose. Mailpit accepts anonymous SMTP in
+    // development, while a real provider (Gmail, SendGrid, the UPPA relay)
+    // requires a login. Passing undefined makes nodemailer skip the AUTH
+    // exchange entirely, so the same code serves both without a branch.
+    auth: process.env.SMTP_USER
+      ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
+      : undefined,
     connectionTimeout: 5000,
   });
 
@@ -21,7 +33,10 @@ export class MailService {
     const link = `${base}/verify?token=${token}`;
 
     await this.transporter.sendMail({
-      from: 'UPPA Lost & Found <no-reply@univ-pau.fr>',
+      // Most providers rewrite or reject a From address that does not belong
+      // to the authenticated account, so this has to stay configurable.
+      from:
+        process.env.MAIL_FROM ?? 'UPPA Lost & Found <no-reply@univ-pau.fr>',
       to: email,
       subject: 'Activate your UPPA Lost & Found account',
       text:

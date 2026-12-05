@@ -65,7 +65,17 @@ backend-e2e:
   # shell executor ignores this section altogether. prepare-db.cjs probes all
   # three rather than assuming one.
   services:
-    - name: mysql:8.0
+    # The Debian variant, not the default mysql:8.0. The default image is built
+    # on Oracle Linux 9, whose glibc is compiled for the x86-64-v2 baseline, and
+    # the instance runner's CPU does not advertise those instructions: the
+    # container died on startup with "Fatal glibc error: CPU does not support
+    # x86-64-v2", which is why every host came back refused. Same MySQL 8.0,
+    # Debian base, no such requirement.
+    #
+    # docker-compose.yml stays on mysql:8.0 on purpose: this variant is
+    # published for amd64 only, and emulating it on an arm64 laptop would make
+    # local development slow for no gain.
+    - name: mysql:8.0-debian
       alias: db
   variables:
     npm_config_cache: '$CI_PROJECT_DIR/.npm'
@@ -86,12 +96,10 @@ backend-e2e:
   # before_script and script run in the same shell, so a cd and an export here
   # both hold for the script below.
   before_script:
-    # Which executor the runner uses decides whether "services:" works at all,
-    # and where the service can be reached. This block makes that visible in
-    # the log instead of leaving it to be guessed from a DNS error.
-    - 'echo "runner: $CI_RUNNER_DESCRIPTION / tags: $CI_RUNNER_TAGS"'
-    - 'echo "--- /etc/hosts ---"; cat /etc/hosts'
-    - 'echo "--- listening locally ---"; (command -v ss >/dev/null && ss -ltn) || true'
+    # Worth keeping one line: if the service container ever fails to start
+    # again, GitLab prints its logs just above this, and knowing which runner
+    # picked the job explains CPU-specific failures like the one above.
+    - 'echo "runner: $CI_RUNNER_DESCRIPTION / node: $(node -v)"'
     - cd backend
     - npm ci --prefer-offline
     # Waits for the service container and loads db/init.sql into it, which

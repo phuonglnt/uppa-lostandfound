@@ -1,85 +1,43 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
-import HelloWorld from './components/HelloWorld.vue'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+function signOut() {
+  auth.logout()
+  void router.push({ name: 'login' })
+}
 </script>
 
 <template>
-  <header>
-    <img alt="Vue logo" class="logo" src="@/assets/logo.svg" width="125" height="125" />
+  <header class="site-header">
+    <RouterLink to="/" class="site-title">UPPA Lost &amp; Found</RouterLink>
 
-    <div class="wrapper">
-      <HelloWorld msg="You did it!" />
+    <nav class="site-nav">
+      <RouterLink to="/">Items</RouterLink>
+      <!-- Hidden rather than disabled while signed out: a link that cannot
+           lead anywhere is noise, and the router guard would bounce it. -->
+      <RouterLink v-if="auth.isAuthenticated" to="/my-claims">My claims</RouterLink>
+      <RouterLink v-if="auth.isAdmin" to="/admin">Review</RouterLink>
+    </nav>
 
-      <nav>
-        <RouterLink to="/">Home</RouterLink>
-        <RouterLink to="/about">About</RouterLink>
-      </nav>
+    <div v-if="auth.isAuthenticated" class="site-user">
+      <span>{{ auth.user?.email }}</span>
+      <button type="button" class="secondary" @click="signOut">Sign out</button>
+    </div>
+    <div v-else class="site-nav">
+      <RouterLink to="/login">Sign in</RouterLink>
+      <RouterLink to="/register">Create an account</RouterLink>
     </div>
   </header>
 
-  <RouterView />
+  <main>
+    <!-- restore() is still in flight on the very first paint. Without this
+         the guarded screens would flash their signed-out state for a moment
+         before the session comes back. -->
+    <p v-if="auth.restoring" class="loading" role="status">Restoring your session…</p>
+    <RouterView v-else />
+  </main>
 </template>
-
-<style scoped>
-header {
-  line-height: 1.5;
-  max-height: 100vh;
-}
-
-.logo {
-  display: block;
-  margin: 0 auto 2rem;
-}
-
-nav {
-  width: 100%;
-  font-size: 12px;
-  text-align: center;
-  margin-top: 2rem;
-}
-
-nav a.router-link-exact-active {
-  color: var(--color-text);
-}
-
-nav a.router-link-exact-active:hover {
-  background-color: transparent;
-}
-
-nav a {
-  display: inline-block;
-  padding: 0 1rem;
-  border-left: 1px solid var(--color-border);
-}
-
-nav a:first-of-type {
-  border: 0;
-}
-
-@media (min-width: 1024px) {
-  header {
-    display: flex;
-    place-items: center;
-    padding-right: calc(var(--section-gap) / 2);
-  }
-
-  .logo {
-    margin: 0 2rem 0 0;
-  }
-
-  header .wrapper {
-    display: flex;
-    place-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  nav {
-    text-align: left;
-    margin-left: -1rem;
-    font-size: 1rem;
-
-    padding: 1rem 0;
-    margin-top: 1rem;
-  }
-}
-</style>

@@ -1,35 +1,299 @@
 @import './base.css';
 
+/* Shared shell and form vocabulary for every screen. base.css is untouched:
+   it holds the colour variables, including the dark-mode block, and both
+   halves of the project build on them. */
+
+:root {
+  --brand: hsl(210 80% 42%);
+  --brand-contrast: #ffffff;
+  --danger: hsl(355 70% 45%);
+  --success: hsl(150 60% 32%);
+  --warning: hsl(35 85% 38%);
+  --radius: 8px;
+  --page-width: 56rem;
+}
+
 #app {
-  max-width: 1280px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 2rem;
+  padding: 1.5rem 1.25rem 4rem;
   font-weight: normal;
 }
 
-a,
-.green {
+a {
+  color: var(--brand);
   text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
 }
 
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
+a:hover {
+  text-decoration: underline;
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 0.25rem;
+  color: var(--color-heading);
+}
 
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+  color: var(--color-heading);
+}
+
+.page-intro {
+  color: var(--color-text);
+  opacity: 0.75;
+  margin: 0 0 1.5rem;
+}
+
+/* Layout -------------------------------------------------------------- */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--color-heading);
+  margin-right: auto;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.site-nav a {
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius);
+  color: var(--color-text);
+}
+
+.site-nav a:hover {
+  background: var(--color-background-mute);
+  text-decoration: none;
+}
+
+.site-nav a.router-link-active {
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+.site-user {
+  font-size: 0.85rem;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Cards --------------------------------------------------------------- */
+
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  background: var(--color-background-soft);
+  margin-bottom: 1rem;
+}
+
+.card-narrow {
+  max-width: 26rem;
+  margin-inline: auto;
+}
+
+.card-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.card-meta {
+  font-size: 0.82rem;
+  opacity: 0.7;
+}
+
+.card-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+
+/* Forms --------------------------------------------------------------- */
+
+.field {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.field > span {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 0.3rem;
+}
+
+.field .hint {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: normal;
+  opacity: 0.65;
+  margin-top: 0.25rem;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.6rem;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem;
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* Never rely on colour alone: a disabled control also stops responding to
+   the pointer, which is what people actually notice. */
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border-hover);
+}
+
+button.danger {
+  background: var(--danger);
+}
+
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Messages ------------------------------------------------------------ */
+
+.notice {
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  border: 1px solid;
+}
+
+.notice-error {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: hsl(355 70% 45% / 0.08);
+}
+
+.notice-success {
+  color: var(--success);
+  border-color: var(--success);
+  background: hsl(150 60% 32% / 0.08);
+}
+
+.notice-info {
+  border-color: var(--color-border-hover);
+  background: var(--color-background-mute);
+}
+
+.empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  opacity: 0.7;
+  border: 1px dashed var(--color-border-hover);
+  border-radius: var(--radius);
+}
+
+/* "Still loading" and "nothing to show" mean opposite things to a reader and
+   to a test, so they must not share a class. */
+.loading {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  opacity: 0.6;
+}
+
+/* Status badges ------------------------------------------------------- */
+
+.badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.45rem;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.badge-pending {
+  color: var(--warning);
+}
+
+.badge-info_requested {
+  color: var(--brand);
+}
+
+.badge-approved,
+.badge-validated {
+  color: var(--success);
+}
+
+.badge-rejected,
+.badge-to_correct {
+  color: var(--danger);
+}
+
+.badge-claimed,
+.badge-neutral {
+  opacity: 0.7;
 }

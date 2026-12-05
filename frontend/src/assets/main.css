@@ -129,7 +129,10 @@ h2 {
 .card-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  /* auto-fit, not auto-fill: with only two cards, auto-fill keeps the empty
+     columns it created and leaves them as dead space on the right. auto-fit
+     collapses them so the cards share the full width. */
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 }
 
 /* Forms --------------------------------------------------------------- */

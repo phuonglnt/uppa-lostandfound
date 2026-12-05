@@ -66,6 +66,12 @@ const router = createRouter({
       component: () => import('../views/AdminView.vue'),
       meta: { requiresAdmin: true },
     },
+    {
+      path: '/admin/items/:id/claims',
+      name: 'admin-item-claims',
+      component: () => import('../views/AdminItemClaimsView.vue'),
+      meta: { requiresAdmin: true },
+    },
 
     // --- Items (the other half of the project adds its routes here) ----
 

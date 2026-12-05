@@ -72,7 +72,8 @@ export class AuthService {
 
     // Same answer in both branches: created, or already existing.
     return {
-      message: 'If email is valid, you will receive a verification link shortly.',
+      message:
+        'If that address is valid, an activation link has been sent to it.',
     };
   }
 

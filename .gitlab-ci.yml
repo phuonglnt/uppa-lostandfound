@@ -41,12 +41,29 @@ backend-lint:
     - npm ci --prefer-offline
     - npm run lint
 
-backend-tests:
+# Everything that needs no database. Split out from the suite below so that a
+# runner unable to start service containers still produces a useful pipeline:
+# a type error or a broken unit test is caught either way.
+backend-unit:
   extends: .node
   stage: test
-  # GitLab starts this container next to the job, on the same network. The
-  # alias is the host name the application connects to, exactly as the service
-  # name "mysql" is inside Docker Compose.
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+    JWT_SECRET: ci_test_only_secret
+  script:
+    - cd backend
+    - npm ci --prefer-offline
+    - npm run build
+    - npm test
+
+backend-e2e:
+  extends: .node
+  stage: test
+  # GitLab starts this container next to the job. On a docker executor it is a
+  # separate container on a shared network, reachable through the alias; on a
+  # kubernetes executor it shares the job's pod and answers on 127.0.0.1; a
+  # shell executor ignores this section altogether. prepare-db.cjs probes all
+  # three rather than assuming one.
   services:
     - name: mysql:8.0
       alias: db
@@ -66,18 +83,26 @@ backend-tests:
     DB_NAME: lostandfound
     # Test-only, and nothing like the value used anywhere real.
     JWT_SECRET: ci_test_only_secret
-  # before_script and script run in the same shell, so this cd holds for both.
+  # before_script and script run in the same shell, so a cd and an export here
+  # both hold for the script below.
   before_script:
+    # Which executor the runner uses decides whether "services:" works at all,
+    # and where the service can be reached. This block makes that visible in
+    # the log instead of leaving it to be guessed from a DNS error.
+    - 'echo "runner: $CI_RUNNER_DESCRIPTION / tags: $CI_RUNNER_TAGS"'
+    - 'echo "--- /etc/hosts ---"; cat /etc/hosts'
+    - 'echo "--- listening locally ---"; (command -v ss >/dev/null && ss -ltn) || true'
     - cd backend
     - npm ci --prefer-offline
     # Waits for the service container and loads db/init.sql into it, which
     # Docker Compose does through /docker-entrypoint-initdb.d but a CI service
-    # container does not.
+    # container does not. It probes several host names and records the one
+    # that answered.
     - node ci/prepare-db.cjs
+    - export DB_HOST="$(cat .ci-db-host)"
+    - 'echo "using DB_HOST=$DB_HOST"'
   script:
-    # Fail on a type error before spending thirty seconds on the suite.
     - npm run build
-    - npm test
     # --runInBand keeps the suites sequential. They share one database, so
     # running them in parallel would have one suite truncating tables while
     # another is still using them.

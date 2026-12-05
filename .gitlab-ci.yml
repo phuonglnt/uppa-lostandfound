@@ -1,18 +1,94 @@
 stages:
+  - lint
   - test
 
-backend-build:
-  stage: test
-  image: node:24-bookworm
+# Without this block, pushing to a branch that already has a merge request
+# open runs two identical pipelines: one for the branch, one for the merge
+# request. The middle rule cancels the branch one in that case.
+workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
     - if: '$CI_COMMIT_BRANCH'
+
+# Shared by every Node job. A job starting with a dot is a template: GitLab
+# never runs it, jobs pull it in with "extends".
+.node:
+  image: node:24-bookworm
+  # The cache holds npm's download directory, not node_modules: "npm ci"
+  # deletes node_modules before it starts, so caching it would be wasted work.
+  # The key is derived from the lock file, so a dependency change starts a new
+  # cache instead of reusing a stale one.
   cache:
     key:
       files:
         - backend/package-lock.json
+        - frontend/package-lock.json
     paths:
-      - backend/node_modules
+      - .npm/
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+  # Cancels a running pipeline when a newer commit is pushed to the same
+  # branch, instead of letting both finish.
+  interruptible: true
+
+backend-lint:
+  extends: .node
+  stage: lint
   script:
     - cd backend
-    - npm ci
+    - npm ci --prefer-offline
+    - npm run lint
+
+backend-tests:
+  extends: .node
+  stage: test
+  # GitLab starts this container next to the job, on the same network. The
+  # alias is the host name the application connects to, exactly as the service
+  # name "mysql" is inside Docker Compose.
+  services:
+    - name: mysql:8.0
+      alias: db
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+    # Consumed by the MySQL image when it initialises itself.
+    MYSQL_ROOT_PASSWORD: ci_root_password
+    MYSQL_DATABASE: lostandfound
+    MYSQL_USER: admin
+    MYSQL_PASSWORD: ci_test_password
+    # Consumed by the application under test. The values must agree with the
+    # ones above, or the suite connects to a database that does not exist.
+    DB_HOST: db
+    DB_PORT: '3306'
+    DB_USER: admin
+    DB_PASSWORD: ci_test_password
+    DB_NAME: lostandfound
+    # Test-only, and nothing like the value used anywhere real.
+    JWT_SECRET: ci_test_only_secret
+  # before_script and script run in the same shell, so this cd holds for both.
+  before_script:
+    - cd backend
+    - npm ci --prefer-offline
+    # Waits for the service container and loads db/init.sql into it, which
+    # Docker Compose does through /docker-entrypoint-initdb.d but a CI service
+    # container does not.
+    - node ci/prepare-db.cjs
+  script:
+    # Fail on a type error before spending thirty seconds on the suite.
     - npm run build
+    - npm test
+    # --runInBand keeps the suites sequential. They share one database, so
+    # running them in parallel would have one suite truncating tables while
+    # another is still using them.
+    - npm run test:e2e -- --runInBand
+
+frontend-build:
+  extends: .node
+  stage: test
+  script:
+    - cd frontend
+    - npm ci --prefer-offline
+    # vue-tsc, which catches in CI what the editor would only show locally.
+    - npm run type-check
+    - npm run build-only

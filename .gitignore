@@ -1,0 +1,8 @@
+# Local-only scaffolding that stands in for the other half of the project
+# (items, photo upload, search) so the interface can be run end to end before
+# that half exists. Never committed: it is not our work to publish, and it
+# would collide with the real implementation.
+/local-dev/
+
+# Optional local Compose additions, loaded automatically by docker compose.
+/docker-compose.override.yml

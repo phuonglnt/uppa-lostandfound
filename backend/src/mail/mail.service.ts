@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
+import { claimApprovedMail, verificationMail } from './templates';
 
 // Resolved once at module load so the value is shared by the transporter
 // options below, which need it twice.
@@ -28,22 +29,19 @@ export class MailService {
     connectionTimeout: 5000,
   });
 
+  // Most providers rewrite or reject a From address that does not belong to
+  // the authenticated account, so this stays configurable.
+  private get from(): string {
+    return process.env.MAIL_FROM ?? 'UPPA Lost & Found <no-reply@univ-pau.fr>';
+  }
+
   async sendVerification(email: string, token: string): Promise<void> {
     const base = process.env.PUBLIC_URL ?? 'http://localhost:5173';
     const link = `${base}/verify?token=${token}`;
 
-    await this.transporter.sendMail({
-      // Most providers rewrite or reject a From address that does not belong
-      // to the authenticated account, so this has to stay configurable.
-      from:
-        process.env.MAIL_FROM ?? 'UPPA Lost & Found <no-reply@univ-pau.fr>',
-      to: email,
-      subject: 'Activate your UPPA Lost & Found account',
-      text:
-        `Welcome to UPPA Lost & Found.\n\n` +
-        `Activate your account by opening this link:\n${link}\n\n` +
-        `Ignore this message if you did not create an account.`,
-    });
+    // Both parts go out together as one multipart message: the client picks
+    // the HTML, and a text-only reader still gets a usable message.
+    await this.transporter.sendMail({ from: this.from, to: email, ...verificationMail(link) });
 
     this.logger.log(`Verification email sent to ${email}`);
   }
@@ -57,15 +55,9 @@ export class MailService {
     finderEmail: string,
   ): Promise<void> {
     await this.transporter.sendMail({
-      from:
-        process.env.MAIL_FROM ?? 'UPPA Lost & Found <no-reply@univ-pau.fr>',
+      from: this.from,
       to: claimantEmail,
-      subject: `Your claim on "${itemTitle}" has been approved`,
-      text:
-        `Good news: your claim on "${itemTitle}" has been approved.\n\n` +
-        `Contact the person who found it to arrange the handover:\n` +
-        `${finderEmail}\n\n` +
-        `Please get in touch within a few days.`,
+      ...claimApprovedMail(itemTitle, finderEmail),
     });
 
     this.logger.log(`Claim approval email sent to ${claimantEmail}`);

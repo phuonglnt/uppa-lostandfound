@@ -6,3 +6,11 @@
 
 # Optional local Compose additions, loaded automatically by docker compose.
 /docker-compose.override.yml
+
+# Local secrets for the Compose override. The second line also covers
+# variants such as .env.demo or .env.local, because "/.env" on its own
+# matches that exact name and nothing else. The template is the one
+# exception: it holds placeholders and documents what belongs in a real one.
+/.env
+/.env.*
+!/.env.example

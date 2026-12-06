@@ -31,6 +31,10 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # The Dockerfile is multi-stage. Compose asks for the development stage,
+      # which keeps the dev dependencies and the Nest watcher; "docker build"
+      # with no target produces the slimmer production image instead.
+      target: development
     container_name: uppa_backend
     restart: unless-stopped
     ports:
@@ -65,6 +69,27 @@ services:
         condition: service_healthy
       mail:
         condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: uppa_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    healthcheck:
+      # 127.0.0.1, not localhost: inside the container localhost resolves
+      # to ::1 first, and nginx is configured with "listen 80", which binds
+      # IPv4 only. The probe would be refused on a perfectly healthy server.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   mysql_data:

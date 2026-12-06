@@ -98,7 +98,7 @@ describe('Auth (e2e)', () => {
       expect(rows).toEqual([{ email: 'bob@univ-pau.fr' }]);
     });
 
-    it('answers the same for a known address and sends no second email', async () => {
+    it('answers the same for a known address, and creates no second account', async () => {
       const payload = {
         email: 'bob@univ-pau.fr',
         password: STUDENT_PASSWORD,
@@ -114,10 +114,86 @@ describe('Auth (e2e)', () => {
 
       // Identical responses: the endpoint must not reveal which accounts exist.
       expect(second.body).toEqual(first.body);
-      expect(mail.verifications).toHaveLength(1);
 
       const rows = await dataSource.query<unknown[]>('SELECT id FROM users');
       expect(rows).toHaveLength(1);
+    });
+
+    it('sends a fresh link when the account is not activated yet', async () => {
+      const payload = {
+        email: 'bob@univ-pau.fr',
+        password: STUDENT_PASSWORD,
+      };
+      await request(server).post('/api/auth/register').send(payload).expect(201);
+      const firstToken = mail.tokenFor('bob@univ-pau.fr');
+
+      await request(server).post('/api/auth/register').send(payload).expect(201);
+      const secondToken = mail.tokenFor('bob@univ-pau.fr');
+
+      // Without this, losing the first email leaves the student stuck: a
+      // second registration says nothing and signing in is refused.
+      expect(mail.verifications).toHaveLength(2);
+      expect(secondToken).not.toBe(firstToken);
+
+      // Issuing a new link retires the old one, so a resend never leaves two
+      // working links behind.
+      await request(server)
+        .post('/api/auth/verify')
+        .send({ token: firstToken })
+        .expect(400);
+      await request(server)
+        .post('/api/auth/verify')
+        .send({ token: secondToken })
+        .expect(200);
+    });
+
+    it('sends nothing when the account is already activated', async () => {
+      await registerAndLogin(app, mail, 'bob@univ-pau.fr');
+      const before = mail.verifications.length;
+
+      await request(server)
+        .post('/api/auth/register')
+        .send({ email: 'bob@univ-pau.fr', password: STUDENT_PASSWORD })
+        .expect(201);
+
+      // An activated account must not be disturbed by somebody typing its
+      // address into the registration form.
+      expect(mail.verifications).toHaveLength(before);
+
+      const [row] = await dataSource.query<{ is_verified: number }[]>(
+        'SELECT is_verified FROM users WHERE email = ?',
+        ['bob@univ-pau.fr'],
+      );
+      expect(row.is_verified).toBe(1);
+    });
+
+    it('lets a resend change the password while the account is inactive', async () => {
+      await request(server)
+        .post('/api/auth/register')
+        .send({ email: 'bob@univ-pau.fr', password: STUDENT_PASSWORD })
+        .expect(201);
+
+      // Registering again really does start over, so whoever can read the
+      // mailbox ends up owning the account rather than whoever typed the
+      // address in first.
+      await request(server)
+        .post('/api/auth/register')
+        .send({ email: 'bob@univ-pau.fr', password: 'another_password' })
+        .expect(201);
+
+      await request(server)
+        .post('/api/auth/verify')
+        .send({ token: mail.tokenFor('bob@univ-pau.fr') })
+        .expect(200);
+
+      await request(server)
+        .post('/api/auth/login')
+        .send({ email: 'bob@univ-pau.fr', password: STUDENT_PASSWORD })
+        .expect(401);
+      await request(server)
+        .post('/api/auth/login')
+        .send({ email: 'bob@univ-pau.fr', password: 'another_password' })
+        .expect(200);
     });
 
     it('refuses a role sent in the body', async () => {

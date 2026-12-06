@@ -42,24 +42,41 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    // Skip creation silently when the address is already taken, so that the
-    // response cannot be used to discover which accounts exist.
-    if (!existing) {
-      // One-time secret sent by email. The account stays inactive until
-      // this token comes back (US 2).
+    // Three cases, one visible outcome. The response below is identical in
+    // all of them, so the endpoint still cannot be used to discover which
+    // addresses are registered.
+    //
+    //   unknown address      -> create the account, send the link
+    //   known, not activated -> replace the link, send it again
+    //   known and activated  -> do nothing at all
+    //
+    // The middle case matters: without it, a student who loses the first
+    // email is stuck for good. Registering again says nothing, and signing
+    // in is refused because the account was never activated.
+    if (!existing || !existing.isVerified) {
+      // One-time secret sent by email. The account stays inactive until this
+      // token comes back (US 2). Issuing a fresh one also retires the
+      // previous link, so a resend never leaves two working links behind.
       const token = randomBytes(32).toString('hex');
+      // The password is replaced as well, so registering again really does
+      // start over. Only whoever can read the mailbox can activate the
+      // account, which is what makes this safe: somebody who registered an
+      // address that is not theirs cannot keep their own password on it.
+      const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
-      await this.users.save(
-        this.users.create({
-          email: dto.email,
-          passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
-          verificationToken: token,
-          isVerified: false,
-        }),
-      );
+      const user = existing
+        ? Object.assign(existing, { passwordHash, verificationToken: token })
+        : this.users.create({
+            email: dto.email,
+            passwordHash,
+            verificationToken: token,
+            isVerified: false,
+          });
+
+      await this.users.save(user);
 
       // The account is already stored, so an SMTP outage must not turn the
-      // request into a failure: log it and let the student ask for a resend.
+      // request into a failure: log it and let the student try again.
       try {
         await this.mail.sendVerification(dto.email, token);
       } catch (error) {

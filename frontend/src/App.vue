@@ -19,6 +19,10 @@ const { t } = useI18n()
          single line on a laptop and on a phone alike. -->
     <nav class="site-nav">
       <RouterLink to="/">{{ t('app.items') }}</RouterLink>
+      <!-- Moderation stays in the bar rather than inside the account menu.
+           It is a place of work, not a personal setting, and burying it
+           behind a dropdown made administrators hunt for it. -->
+      <RouterLink v-if="auth.isAdmin" to="/admin">{{ t('menu.review') }}</RouterLink>
     </nav>
 
     <UserMenu v-if="auth.isAuthenticated" />

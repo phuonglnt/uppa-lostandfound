@@ -74,9 +74,6 @@ onBeforeUnmount(() => {
       <RouterLink to="/my-claims" role="menuitem" @click="close">
         {{ t('menu.myClaims') }}
       </RouterLink>
-      <RouterLink v-if="auth.isAdmin" to="/admin" role="menuitem" @click="close">
-        {{ t('menu.review') }}
-      </RouterLink>
 
       <hr />
 

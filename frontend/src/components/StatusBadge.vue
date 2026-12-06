@@ -1,26 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { ClaimStatus, ItemStatus } from '@/api/types'
 
-const props = defineProps<{ status: ClaimStatus | ItemStatus }>()
+const props = defineProps<{ status: ClaimStatus | ItemStatus | 'FOUND' | 'LOST' }>()
 
-// The backend's enum values are shouty and underscored. Readers get a sentence
-// instead, while the value itself stays the single source of truth: nothing
-// here decides anything, it only renames.
-const LABELS: Record<string, string> = {
-  PENDING: 'Awaiting review',
-  INFO_REQUESTED: 'Details requested',
-  APPROVED: 'Approved',
-  REJECTED: 'Rejected',
-  VALIDATED: 'Published',
-  TO_CORRECT: 'Needs correction',
-  CLAIMED: 'Handed over',
-  RECOVERED: 'Recovered',
-  ARCHIVED: 'Archived',
-  DELETED: 'Deleted',
-}
+const { t } = useI18n()
 
-const label = computed(() => LABELS[props.status] ?? props.status)
+// The backend's enum values are shouty and underscored; readers get a
+// sentence in their own language. The value itself stays the single source
+// of truth: nothing here decides anything, it only renames.
+const label = computed(() => t(`status.${props.status}`))
 
 // Colour comes from a class in main.css, keyed by the status in lower case.
 const className = computed(() => `badge badge-${props.status.toLowerCase()}`)

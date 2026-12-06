@@ -90,3 +90,26 @@ export async function rejectClaim(claimId: number, reason: string) {
   })
   return data
 }
+
+// One account as the moderation screens see it. The counts are the point:
+// a list of names tells an administrator nothing, a rejection rate does.
+export interface AdminUser {
+  id: number
+  email: string
+  role: 'STUDENT' | 'ADMIN'
+  isVerified: boolean
+  createdAt: string
+  claimsTotal: number
+  claimsRejected: number
+  itemsTotal: number
+}
+
+export async function fetchUsers(): Promise<AdminUser[]> {
+  const { data } = await api.get<AdminUser[]>('/admin/users')
+  return data
+}
+
+export async function warnUser(userId: number, reason: string) {
+  const { data } = await api.post(`/admin/users/${userId}/warn`, { reason })
+  return data
+}

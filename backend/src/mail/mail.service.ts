@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
-import { claimApprovedMail, verificationMail } from './templates';
+import {
+  claimApprovedMail,
+  verificationMail,
+  warningMail,
+} from './templates';
 
 // Resolved once at module load so the value is shared by the transporter
 // options below, which need it twice.
@@ -61,5 +65,18 @@ export class MailService {
     });
 
     this.logger.log(`Claim approval email sent to ${claimantEmail}`);
+  }
+
+  // Sent when an administrator warns somebody about how they are using the
+  // service. Unlike the other two, this one is a human decision rather than a
+  // consequence of a state change, which is why the reason is passed in.
+  async sendWarning(email: string, reason: string): Promise<void> {
+    await this.transporter.sendMail({
+      from: this.from,
+      to: email,
+      ...warningMail(reason),
+    });
+
+    this.logger.warn(`Warning email sent to ${email}`);
   }
 }

@@ -1,0 +1,26 @@
+{
+  "app": {
+    "title": "UPPA Lost & Found",
+    "items": "Items",
+    "signIn": "Sign in",
+    "register": "Create an account",
+    "restoring": "Restoring your session…"
+  },
+  "menu": {
+    "myClaims": "My claims",
+    "review": "Review",
+    "lightTheme": "☀ Light theme",
+    "darkTheme": "☾ Dark theme",
+    "signOut": "Sign out",
+    "account": "Account menu for {email}"
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "University email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "continue": "Sign in to continue.",
+    "noAccount": "Create an account"
+  }
+}

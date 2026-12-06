@@ -16,6 +16,7 @@ export interface Mail {
 }
 
 const BRAND = '#1b64c4';
+const ALERT = '#a4302c';
 const INK = '#1f2933';
 const MUTED = '#6b7682';
 const BORDER = '#e3e7eb';
@@ -34,6 +35,10 @@ function escapeHtml(value: string): string {
 
 interface LayoutOptions {
   title: string;
+  // Warnings are not announcements: the accent colour says so before a word
+  // is read. The wording still carries the message on its own, for anyone
+  // who cannot see the difference.
+  accent?: string;
   intro: string;
   // Rendered as a bulletproof table button rather than a styled <a>, because
   // Outlook ignores padding on inline elements and the button collapses.
@@ -53,10 +58,12 @@ function layout(options: LayoutOptions): string {
     )
     .join('');
 
+  const accent = options.accent ?? BRAND;
+
   const button = options.action
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;">
          <tr>
-           <td align="center" bgcolor="${BRAND}" style="border-radius:6px;">
+           <td align="center" bgcolor="${accent}" style="border-radius:6px;">
              <a href="${escapeHtml(options.action.url)}"
                 style="display:inline-block;padding:12px 28px;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;">
                ${escapeHtml(options.action.label)}
@@ -93,7 +100,7 @@ function layout(options: LayoutOptions): string {
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid ${BORDER};border-radius:8px;font-family:Helvetica,Arial,sans-serif;">
             <tr>
               <td style="padding:20px 32px;border-bottom:1px solid ${BORDER};">
-                <span style="font-size:16px;font-weight:bold;color:${BRAND};">UPPA</span>
+                <span style="font-size:16px;font-weight:bold;color:${accent};">UPPA</span>
                 <span style="font-size:16px;color:${INK};"> Lost &amp; Found</span>
               </td>
             </tr>
@@ -165,6 +172,35 @@ export function claimApprovedMail(
         'Please get in touch within a few days.',
       ],
       footnote: 'The item has been marked as handed over.',
+    }),
+  };
+}
+
+export function warningMail(reason: string): Mail {
+  const safeReason = escapeHtml(reason);
+
+  return {
+    subject: 'A warning about your UPPA Lost & Found account',
+    text:
+      `A member of the team has issued a warning about your account.\n\n` +
+      `Reason given:\n${reason}\n\n` +
+      `Claims and declarations that are not genuine make the service ` +
+      `unusable for people who really have lost something. Repeated abuse ` +
+      `may lead to your account being closed.\n\n` +
+      `If you believe this is a mistake, reply to the team through the ` +
+      `usual university channels.`,
+    html: layout({
+      accent: ALERT,
+      title: 'A warning about your account',
+      intro:
+        'A member of the team has issued a warning about your use of UPPA Lost &amp; Found.',
+      body: [
+        `<strong>Reason given:</strong> ${safeReason}`,
+        'Claims and declarations that are not genuine make the service unusable for people who really have lost something.',
+        'Repeated abuse may lead to your account being closed.',
+      ],
+      footnote:
+        'If you believe this is a mistake, contact the team through the usual university channels.',
     }),
   };
 }

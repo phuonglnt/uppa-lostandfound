@@ -91,7 +91,10 @@ const formatDate = (value: string) =>
 
 <template>
   <section>
-    <h1>Review declarations</h1>
+    <div class="card-header">
+      <h1>Review declarations</h1>
+      <RouterLink to="/admin/users">Accounts</RouterLink>
+    </div>
     <p class="page-intro">
       Oldest first: the declaration that has been waiting longest comes up
       before the newest one.

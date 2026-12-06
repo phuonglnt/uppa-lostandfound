@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -37,21 +39,21 @@ async function submit() {
 
 <template>
   <div class="card card-narrow">
-    <h1>Sign in</h1>
+    <h1>{{ t('login.title') }}</h1>
 
     <p v-if="route.query.redirect" class="notice notice-info">
-      Sign in to continue.
+      {{ t('login.continue') }}
     </p>
     <p v-if="error" class="notice notice-error">{{ error }}</p>
 
     <form @submit.prevent="submit">
       <label class="field">
-        <span>University email</span>
+        <span>{{ t('login.email') }}</span>
         <input v-model.trim="email" type="email" required autocomplete="email" />
       </label>
 
       <label class="field">
-        <span>Password</span>
+        <span>{{ t('login.password') }}</span>
         <input
           v-model="password"
           type="password"
@@ -62,9 +64,9 @@ async function submit() {
 
       <div class="button-row">
         <button type="submit" :disabled="submitting">
-          {{ submitting ? 'Signing in…' : 'Sign in' }}
+          {{ submitting ? t('login.submitting') : t('login.submit') }}
         </button>
-        <RouterLink to="/register">Create an account</RouterLink>
+        <RouterLink to="/register">{{ t('login.noAccount') }}</RouterLink>
       </div>
     </form>
   </div>

@@ -1,0 +1,26 @@
+{
+  "app": {
+    "title": "UPPA Objets trouvés",
+    "items": "Objets",
+    "signIn": "Se connecter",
+    "register": "Créer un compte",
+    "restoring": "Restauration de votre session…"
+  },
+  "menu": {
+    "myClaims": "Mes demandes",
+    "review": "Modération",
+    "lightTheme": "☀ Thème clair",
+    "darkTheme": "☾ Thème sombre",
+    "signOut": "Se déconnecter",
+    "account": "Menu du compte {email}"
+  },
+  "login": {
+    "title": "Connexion",
+    "email": "Adresse universitaire",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "submitting": "Connexion…",
+    "continue": "Connectez-vous pour continuer.",
+    "noAccount": "Créer un compte"
+  }
+}

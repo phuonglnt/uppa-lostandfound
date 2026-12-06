@@ -1,35 +1,34 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { RouterLink, RouterView } from 'vue-router'
+import UserMenu from '@/components/UserMenu.vue'
 import { useAuthStore } from '@/stores/auth'
+import { theme, toggleTheme } from '@/stores/theme'
 
 const auth = useAuthStore()
-const router = useRouter()
-
-function signOut() {
-  auth.logout()
-  void router.push({ name: 'login' })
-}
+// t() looks a key up in the active language's dictionary.
+const { t } = useI18n()
 </script>
 
 <template>
   <header class="site-header">
-    <RouterLink to="/" class="site-title">UPPA Lost &amp; Found</RouterLink>
+    <RouterLink to="/" class="site-title">{{ t('app.title') }}</RouterLink>
 
+    <!-- Only the catalogue stays in the bar. Everything that belongs to one
+         person moved into the account menu, which keeps the header on a
+         single line on a laptop and on a phone alike. -->
     <nav class="site-nav">
-      <RouterLink to="/">Items</RouterLink>
-      <!-- Hidden rather than disabled while signed out: a link that cannot
-           lead anywhere is noise, and the router guard would bounce it. -->
-      <RouterLink v-if="auth.isAuthenticated" to="/my-claims">My claims</RouterLink>
-      <RouterLink v-if="auth.isAdmin" to="/admin">Review</RouterLink>
+      <RouterLink to="/">{{ t('app.items') }}</RouterLink>
     </nav>
 
-    <div v-if="auth.isAuthenticated" class="site-user">
-      <span>{{ auth.user?.email }}</span>
-      <button type="button" class="secondary" @click="signOut">Sign out</button>
-    </div>
+    <UserMenu v-if="auth.isAuthenticated" />
+
     <div v-else class="site-nav">
-      <RouterLink to="/login">Sign in</RouterLink>
-      <RouterLink to="/register">Create an account</RouterLink>
+      <button type="button" class="secondary" @click="toggleTheme">
+        {{ theme === 'dark' ? '☀' : '☾' }}
+      </button>
+      <RouterLink to="/login">{{ t('app.signIn') }}</RouterLink>
+      <RouterLink to="/register">{{ t('app.register') }}</RouterLink>
     </div>
   </header>
 
@@ -37,7 +36,7 @@ function signOut() {
     <!-- restore() is still in flight on the very first paint. Without this
          the guarded screens would flash their signed-out state for a moment
          before the session comes back. -->
-    <p v-if="auth.restoring" class="loading" role="status">Restoring your session…</p>
+    <p v-if="auth.restoring" class="loading" role="status">{{ t('app.restoring') }}</p>
     <RouterView v-else />
   </main>
 </template>

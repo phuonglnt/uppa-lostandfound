@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { RejectClaimDto } from './dto/reject-claim.dto';
 import { RequestCorrectionDto } from './dto/request-correction.dto';
 import { RequestInfoDto } from './dto/request-info.dto';
+import { WarnUserDto } from './dto/warn-user.dto';
 import {
   ItemStatus,
   MODERATABLE_STATUSES,
@@ -47,6 +48,20 @@ interface AdminClaimRow {
   created_at: Date;
   claimant_id: number;
   claimant_email: string;
+}
+
+// One account as the moderation screens see it. The counts are what turn a
+// list of names into something actionable: somebody filing claims at random
+// accumulates rejections far faster than anyone with a real loss.
+interface AdminUserRow {
+  id: number;
+  email: string;
+  role: 'STUDENT' | 'ADMIN';
+  is_verified: number;
+  created_at: Date;
+  claims_total: string;
+  claims_rejected: string;
+  items_total: string;
 }
 
 // Everything approving a claim needs in one row: who to write to, whose
@@ -217,6 +232,65 @@ export class AdminService {
       status: claim.status,
       adminQuestion: claim.adminQuestion,
     };
+  }
+
+  async findUsers() {
+    // Counted with subqueries rather than JOIN + GROUP BY: joining two
+    // one-to-many relations at once multiplies the rows, and the totals come
+    // out wrong in a way that looks plausible.
+    const rows = await this.dataSource.query<AdminUserRow[]>(
+      `SELECT u.id, u.email, u.role, u.is_verified, u.created_at,
+              (SELECT COUNT(*) FROM claims c WHERE c.claimant_id = u.id)
+                AS claims_total,
+              (SELECT COUNT(*) FROM claims c
+                 WHERE c.claimant_id = u.id AND c.status = 'REJECTED')
+                AS claims_rejected,
+              (SELECT COUNT(*) FROM items i WHERE i.user_id = u.id)
+                AS items_total
+         FROM users u
+        ORDER BY claims_rejected DESC, u.created_at ASC`,
+      [],
+    );
+
+    // COUNT() comes back as a string from the MySQL driver, because a count
+    // can exceed what a JavaScript number holds exactly. These cannot, so
+    // they are converted once here instead of in every template.
+    return rows.map((row) => ({
+      id: row.id,
+      email: row.email,
+      role: row.role,
+      isVerified: Boolean(row.is_verified),
+      createdAt: row.created_at,
+      claimsTotal: Number(row.claims_total),
+      claimsRejected: Number(row.claims_rejected),
+      itemsTotal: Number(row.items_total),
+    }));
+  }
+
+  async warnUser(userId: number, dto: WarnUserDto) {
+    const rows = await this.dataSource.query<
+      { id: number; email: string; role: string }[]
+    >('SELECT id, email, role FROM users WHERE id = ?', [userId]);
+    const user = rows.at(0);
+
+    if (!user) {
+      throw new NotFoundException('No such user.');
+    }
+
+    // Warning an administrator is almost always a misclick, and the one
+    // sending it is an administrator too.
+    if (user.role === 'ADMIN') {
+      throw new ConflictException('An administrator cannot be warned.');
+    }
+
+    // Unlike the approval email, this one is the entire action: if it does
+    // not go out, nothing has happened, so the failure is reported rather
+    // than swallowed.
+    await this.mail.sendWarning(user.email, dto.reason);
+
+    this.logger.warn(`User ${user.email} warned: ${dto.reason}`);
+
+    return { id: user.id, email: user.email, warned: true };
   }
 
   async approveClaim(claimId: number) {

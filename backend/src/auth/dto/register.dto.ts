@@ -7,7 +7,7 @@ export class RegisterDto {
   )
   @IsEmail({}, { message: 'Invalid email address.' })
   @Matches(/@univ-pau\.fr$/, {
-    message: 'Only accept email @univ-pau.fr.',
+    message: 'Only @univ-pau.fr addresses can register.',
   })
   email: string;
 

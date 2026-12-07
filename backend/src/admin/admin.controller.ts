@@ -2,9 +2,12 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +19,7 @@ import { AdminService } from './admin.service';
 import { RejectClaimDto } from './dto/reject-claim.dto';
 import { RequestCorrectionDto } from './dto/request-correction.dto';
 import { RequestInfoDto } from './dto/request-info.dto';
+import { WarnUserDto } from './dto/warn-user.dto';
 import { ListItemsQueryDto } from './dto/list-items-query.dto';
 
 // Both guards and the role requirement sit on the class, so a route added here
@@ -73,6 +77,25 @@ export class AdminController {
   @Patch('claims/:id/approve')
   approveClaim(@Param('id', ParseIntPipe) id: number) {
     return this.adminService.approveClaim(id);
+  }
+
+  // GET /api/admin/users
+  // Ordered with the most rejected claims first, so the accounts worth
+  // looking at are at the top without anybody having to sort.
+  @Get('users')
+  findUsers() {
+    return this.adminService.findUsers();
+  }
+
+  // POST /api/admin/users/:id/warn
+  // POST, not PATCH: nothing about the account changes, a message is sent.
+  @Post('users/:id/warn')
+  @HttpCode(HttpStatus.OK)
+  warnUser(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: WarnUserDto,
+  ) {
+    return this.adminService.warnUser(id, dto);
   }
 
   // PATCH /api/admin/claims/:id/reject

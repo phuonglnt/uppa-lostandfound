@@ -1,85 +1,46 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView } from 'vue-router'
-import HelloWorld from './components/HelloWorld.vue'
+import UserMenu from '@/components/UserMenu.vue'
+import { useAuthStore } from '@/stores/auth'
+import { theme, toggleTheme } from '@/stores/theme'
+
+const auth = useAuthStore()
+// t() looks a key up in the active language's dictionary.
+const { t } = useI18n()
 </script>
 
 <template>
-  <header>
-    <img alt="Vue logo" class="logo" src="@/assets/logo.svg" width="125" height="125" />
+  <header class="site-header">
+    <RouterLink to="/" class="site-title">{{ t('app.title') }}</RouterLink>
 
-    <div class="wrapper">
-      <HelloWorld msg="You did it!" />
+    <!-- Only the catalogue stays in the bar. Everything that belongs to one
+         person moved into the account menu, which keeps the header on a
+         single line on a laptop and on a phone alike. -->
+    <nav class="site-nav">
+      <RouterLink to="/">{{ t('app.items') }}</RouterLink>
+      <!-- Moderation stays in the bar rather than inside the account menu.
+           It is a place of work, not a personal setting, and burying it
+           behind a dropdown made administrators hunt for it. -->
+      <RouterLink v-if="auth.isAdmin" to="/admin">{{ t('menu.review') }}</RouterLink>
+    </nav>
 
-      <nav>
-        <RouterLink to="/">Home</RouterLink>
-        <RouterLink to="/about">About</RouterLink>
-      </nav>
+    <UserMenu v-if="auth.isAuthenticated" />
+
+    <div v-else class="site-nav">
+      <button type="button" class="secondary" @click="toggleTheme">
+        {{ theme === 'dark' ? '☀' : '☾' }}
+      </button>
+      <RouterLink to="/login">{{ t('app.signIn') }}</RouterLink>
+      <RouterLink to="/register">{{ t('app.register') }}</RouterLink>
     </div>
   </header>
 
-  <RouterView />
+  <main>
+    <!-- restore() is still in flight on the very first paint. Without this
+         the guarded screens would flash their signed-out state for a moment
+         before the session comes back. -->
+    <p v-if="auth.restoring" class="loading" role="status">{{ t('app.restoring') }}</p>
+    <RouterView v-else />
+  </main>
 </template>
-
-<style scoped>
-header {
-  line-height: 1.5;
-  max-height: 100vh;
-}
-
-.logo {
-  display: block;
-  margin: 0 auto 2rem;
-}
-
-nav {
-  width: 100%;
-  font-size: 12px;
-  text-align: center;
-  margin-top: 2rem;
-}
-
-nav a.router-link-exact-active {
-  color: var(--color-text);
-}
-
-nav a.router-link-exact-active:hover {
-  background-color: transparent;
-}
-
-nav a {
-  display: inline-block;
-  padding: 0 1rem;
-  border-left: 1px solid var(--color-border);
-}
-
-nav a:first-of-type {
-  border: 0;
-}
-
-@media (min-width: 1024px) {
-  header {
-    display: flex;
-    place-items: center;
-    padding-right: calc(var(--section-gap) / 2);
-  }
-
-  .logo {
-    margin: 0 2rem 0 0;
-  }
-
-  header .wrapper {
-    display: flex;
-    place-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  nav {
-    text-align: left;
-    margin-left: -1rem;
-    font-size: 1rem;
-
-    padding: 1rem 0;
-    margin-top: 1rem;
-  }
-}
-</style>

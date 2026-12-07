@@ -1,0 +1,90 @@
+{
+  "app": {
+    "title": "UPPA Lost & Found",
+    "items": "Items",
+    "signIn": "Sign in",
+    "register": "Create an account",
+    "restoring": "Restoring your session…"
+  },
+  "menu": {
+    "myClaims": "My claims",
+    "review": "Moderation",
+    "lightTheme": "☀ Light theme",
+    "darkTheme": "☾ Dark theme",
+    "signOut": "Sign out",
+    "account": "Account menu for {email}"
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "University email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "continue": "Sign in to continue.",
+    "noAccount": "Create an account"
+  },
+  "admin": {
+    "title": "Review declarations",
+    "intro": "Oldest first: the declaration that has been waiting longest comes up before the newest one.",
+    "accounts": "Accounts",
+    "tabPending": "Awaiting review",
+    "tabSentBack": "Sent back",
+    "tabPublished": "Published",
+    "tabClaimed": "Handed over",
+    "empty": "Nothing in this list.",
+    "colItem": "Object",
+    "colKind": "Kind",
+    "colDate": "Date",
+    "colAuthor": "Declared by",
+    "colStatus": "Status",
+    "colActions": "",
+    "open": "Open",
+    "close": "Close",
+    "publish": "Publish",
+    "sendBack": "Send back",
+    "reviewClaims": "Review the claims",
+    "privateNote": "Private note from the finder",
+    "correctionAsked": "Correction asked for",
+    "correctionLabel": "Ask for a correction instead",
+    "correctionHint": "The student sees this text, so it has to tell them what to do.",
+    "correctionPlaceholder": "Say what has to change: unreadable photos, missing location…"
+  },
+  "users": {
+    "title": "Accounts",
+    "intro": "Sorted by rejected claims. A high rejection rate is a hint worth looking at, not a verdict: read the claims before writing to anyone.",
+    "flagged": "{count} account(s) with at least three claims and half of them rejected.",
+    "back": "Back to the queue",
+    "colEmail": "Account",
+    "colJoined": "Joined",
+    "colItems": "Declarations",
+    "colClaims": "Claims",
+    "colRejected": "Rejected",
+    "worthLook": "Worth a look",
+    "notActivated": "Not activated",
+    "warn": "Warn",
+    "warnLabel": "What is the problem?",
+    "warnHint": "This text is the whole message they receive, so it has to say what to stop doing. At least 20 characters.",
+    "warnPlaceholder": "Several of your claims did not match the objects found.",
+    "send": "Send the warning",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "sent": "A warning has been emailed to this account."
+  },
+  "common": {
+    "loading": "Loading…"
+  },
+  "status": {
+    "PENDING": "Awaiting review",
+    "INFO_REQUESTED": "Details requested",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "VALIDATED": "Published",
+    "TO_CORRECT": "Needs correction",
+    "CLAIMED": "Handed over",
+    "RECOVERED": "Recovered",
+    "ARCHIVED": "Archived",
+    "DELETED": "Deleted",
+    "FOUND": "Found",
+    "LOST": "Lost"
+  }
+}

@@ -1,0 +1,10 @@
+# Keeps the build context small and stops host-built artefacts from leaking
+# into the image. node_modules in particular holds native binaries compiled
+# for the host, which would not run in the container.
+node_modules
+dist
+coverage
+.env
+.ci-db-host
+*.tsbuildinfo
+.git

@@ -1,18 +1,127 @@
 stages:
+  - lint
   - test
 
-backend-build:
-  stage: test
-  image: node:24-bookworm
+# Without this block, pushing to a branch that already has a merge request
+# open runs two identical pipelines: one for the branch, one for the merge
+# request. The middle rule cancels the branch one in that case.
+workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
     - if: '$CI_COMMIT_BRANCH'
+
+# Shared by every Node job. A job starting with a dot is a template: GitLab
+# never runs it, jobs pull it in with "extends".
+.node:
+  image: node:24-bookworm
+  # The cache holds npm's download directory, not node_modules: "npm ci"
+  # deletes node_modules before it starts, so caching it would be wasted work.
+  # The key is derived from the lock file, so a dependency change starts a new
+  # cache instead of reusing a stale one.
   cache:
     key:
       files:
         - backend/package-lock.json
+        - frontend/package-lock.json
     paths:
-      - backend/node_modules
+      - .npm/
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+  # Cancels a running pipeline when a newer commit is pushed to the same
+  # branch, instead of letting both finish.
+  interruptible: true
+
+backend-lint:
+  extends: .node
+  stage: lint
   script:
     - cd backend
-    - npm ci
+    - npm ci --prefer-offline
+    - npm run lint
+
+# Everything that needs no database. Split out from the suite below so that a
+# runner unable to start service containers still produces a useful pipeline:
+# a type error or a broken unit test is caught either way.
+backend-unit:
+  extends: .node
+  stage: test
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+    JWT_SECRET: ci_test_only_secret
+  script:
+    - cd backend
+    - npm ci --prefer-offline
     - npm run build
+    - npm test
+
+backend-e2e:
+  extends: .node
+  stage: test
+  # GitLab starts this container next to the job. On a docker executor it is a
+  # separate container on a shared network, reachable through the alias; on a
+  # kubernetes executor it shares the job's pod and answers on 127.0.0.1; a
+  # shell executor ignores this section altogether. prepare-db.cjs probes all
+  # three rather than assuming one.
+  services:
+    # The Debian variant, not the default mysql:8.0. The default image is built
+    # on Oracle Linux 9, whose glibc is compiled for the x86-64-v2 baseline, and
+    # the instance runner's CPU does not advertise those instructions: the
+    # container died on startup with "Fatal glibc error: CPU does not support
+    # x86-64-v2", which is why every host came back refused. Same MySQL 8.0,
+    # Debian base, no such requirement.
+    #
+    # docker-compose.yml stays on mysql:8.0 on purpose: this variant is
+    # published for amd64 only, and emulating it on an arm64 laptop would make
+    # local development slow for no gain.
+    - name: mysql:8.0-debian
+      alias: db
+  variables:
+    npm_config_cache: '$CI_PROJECT_DIR/.npm'
+    # Consumed by the MySQL image when it initialises itself.
+    MYSQL_ROOT_PASSWORD: ci_root_password
+    MYSQL_DATABASE: lostandfound
+    MYSQL_USER: admin
+    MYSQL_PASSWORD: ci_test_password
+    # Consumed by the application under test. The values must agree with the
+    # ones above, or the suite connects to a database that does not exist.
+    DB_HOST: db
+    DB_PORT: '3306'
+    DB_USER: admin
+    DB_PASSWORD: ci_test_password
+    DB_NAME: lostandfound
+    # Test-only, and nothing like the value used anywhere real.
+    JWT_SECRET: ci_test_only_secret
+  # before_script and script run in the same shell, so a cd and an export here
+  # both hold for the script below.
+  before_script:
+    # Worth keeping one line: if the service container ever fails to start
+    # again, GitLab prints its logs just above this, and knowing which runner
+    # picked the job explains CPU-specific failures like the one above.
+    - 'echo "runner: $CI_RUNNER_DESCRIPTION / node: $(node -v)"'
+    - cd backend
+    - npm ci --prefer-offline
+    # Waits for the service container and loads db/init.sql into it, which
+    # Docker Compose does through /docker-entrypoint-initdb.d but a CI service
+    # container does not. It probes several host names and records the one
+    # that answered.
+    - node ci/prepare-db.cjs
+    - export DB_HOST="$(cat .ci-db-host)"
+    - 'echo "using DB_HOST=$DB_HOST"'
+  script:
+    - npm run build
+    # --runInBand keeps the suites sequential. They share one database, so
+    # running them in parallel would have one suite truncating tables while
+    # another is still using them.
+    - npm run test:e2e -- --runInBand
+
+frontend-build:
+  extends: .node
+  stage: test
+  script:
+    - cd frontend
+    - npm ci --prefer-offline
+    # vue-tsc, which catches in CI what the editor would only show locally.
+    - npm run type-check
+    - npm run build-only

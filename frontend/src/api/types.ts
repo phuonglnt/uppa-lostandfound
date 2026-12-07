@@ -1,0 +1,66 @@
+// The shapes the backend actually returns. Written by hand rather than
+// generated, so a mismatch shows up as a type error here instead of as
+// undefined on screen.
+
+export type UserRole = 'STUDENT' | 'ADMIN'
+
+export type ClaimStatus =
+  | 'PENDING'
+  | 'INFO_REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED'
+
+export type ItemStatus =
+  | 'PENDING'
+  | 'VALIDATED'
+  | 'TO_CORRECT'
+  | 'CLAIMED'
+  | 'RECOVERED'
+  | 'ARCHIVED'
+  | 'DELETED'
+
+export interface AuthUser {
+  id: number
+  email: string
+  role: UserRole
+}
+
+export interface LoginResponse {
+  access_token: string
+  user: AuthUser
+}
+
+// Both register and verify answer with nothing but a sentence to display.
+export interface MessageResponse {
+  message: string
+}
+
+// One row of GET /api/claims/mine
+export interface MyClaim {
+  id: number
+  itemId: number
+  itemTitle: string
+  itemCategory: string
+  status: ClaimStatus
+  proofDescription: string
+  adminQuestion: string | null
+  claimantReply: string | null
+  rejectionReason: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+// An item as the student browses it. Served by the other half of the project;
+// locally it comes from the stand-in in local-dev/. Note what is absent:
+// privateNote never reaches a student.
+export interface Item {
+  id: number
+  title: string
+  category: string
+  description: string | null
+  type: 'LOST' | 'FOUND'
+  location: string | null
+  itemDate: string
+  status: ItemStatus
+  createdAt: string
+}

@@ -155,7 +155,6 @@ export class ItemsService {
     return mine.map((item) => ({
       ...this.present(item),
       adminFeedback: item.adminFeedback,
-      reminderSent: item.reminderSent && item.status === ItemStatus.VALIDATED,
       // Their own note, which is theirs to re-read and correct.
       privateNote: item.privateNote,
     }));

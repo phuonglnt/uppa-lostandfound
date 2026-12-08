@@ -2,11 +2,10 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { open, unlink } from 'node:fs/promises';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { ItemPhoto } from '../entities/item-photo.entity';
 import { Item, ItemStatus, ItemType } from '../entities/item.entity';
 import { SearchItemsDto } from './dto/search-items.dto';
-import { ItemRemindersService } from './item-reminders.service';
 import { ItemsService } from './items.service';
 
 jest.mock('node:fs/promises', () => ({ open: jest.fn(), unlink: jest.fn() }));
@@ -16,11 +15,10 @@ const item = {
   status: ItemStatus.VALIDATED,
   type: ItemType.FOUND,
   privateNote: 'Engraving inside',
-  reminderSent: true,
   photos: [],
 } as unknown as Item;
 
-describe('catalogue and reminders', () => {
+describe('catalogue', () => {
   const builder = {
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
@@ -56,16 +54,14 @@ describe('catalogue and reminders', () => {
     expect(builder.take).toHaveBeenCalledWith(10);
     expect(result).toMatchObject({ total: 42, page: 2, pageSize: 10 });
     expect(JSON.stringify(result)).not.toContain('privateNote');
-    expect(JSON.stringify(result)).not.toContain('reminderSent');
   });
 
-  it('keeps the private note and reminder available to the owner', async () => {
+  it('keeps the private note available to the owner', async () => {
     const publicItem = await service.findOne(8);
     expect(publicItem).not.toHaveProperty('privateNote');
-    expect(publicItem).not.toHaveProperty('reminderSent');
 
     await expect(service.findMine(17)).resolves.toEqual([
-      expect.objectContaining({ privateNote: 'Engraving inside', reminderSent: true }),
+      expect.objectContaining({ privateNote: 'Engraving inside' }),
     ]);
     expect(repository.find).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ userId: 17 }),
@@ -82,20 +78,6 @@ describe('catalogue and reminders', () => {
     expect(errors.map(({ property }) => property)).toEqual(['page', 'pageSize']);
   });
 
-  it('marks only previously unreminded validated found declarations at least ten days old', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-12-07T10:00:00Z'));
-    try {
-      await new ItemRemindersService(items).issueDueReminders();
-      expect(repository.update).toHaveBeenCalledWith({
-        type: ItemType.FOUND,
-        status: ItemStatus.VALIDATED,
-        createdAt: LessThanOrEqual(new Date('2026-11-27T10:00:00Z')),
-        reminderSent: false,
-      }, { reminderSent: true });
-    } finally {
-      jest.useRealTimers();
-    }
-  });
 });
 
 describe('photo replacement', () => {

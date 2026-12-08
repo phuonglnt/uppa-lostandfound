@@ -23,8 +23,17 @@ export async function fetchItem(id: number): Promise<Item> {
 }
 
 export async function fetchItemPage(filters: ItemFilters, page: number): Promise<ItemPage> {
-  const { data } = await api.get<ItemPage>('/items', { params: { ...filters, page } })
-  return data
+  const { data } = await api.get<ItemPage | Item[]>('/items', { params: { ...filters, page } })
+  if (!Array.isArray(data)) return data
+
+  const pageSize = 20
+  const start = (page - 1) * pageSize
+  return {
+    items: data.slice(start, start + pageSize),
+    total: data.length,
+    page,
+    pageSize,
+  }
 }
 
 export async function fetchMyItems(): Promise<MyItem[]> {

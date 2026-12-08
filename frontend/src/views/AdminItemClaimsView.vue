@@ -14,7 +14,7 @@ import {
 import StatusBadge from '@/components/StatusBadge.vue'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const itemId = Number(route.params.id)
 
 const data = ref<ItemClaims | null>(null)
@@ -33,7 +33,7 @@ async function load() {
   try {
     data.value = await fetchItemClaims(itemId)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load the claims.')
+    error.value = errorMessage(caught, t('admin.claimsLoadError'))
   } finally {
     loading.value = false
   }
@@ -58,7 +58,7 @@ async function run(claim: AdminClaim, action: () => Promise<unknown>) {
 }
 
 const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString(undefined, {
+  new Date(value).toLocaleDateString(locale.value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -67,9 +67,9 @@ const formatDate = (value: string) =>
 
 <template>
   <section>
-    <p><RouterLink to="/admin">← Back to the queue</RouterLink></p>
+    <p><RouterLink to="/admin">{{ t('admin.backToQueue') }}</RouterLink></p>
 
-    <p v-if="loading" class="loading" role="status">Loading…</p>
+    <p v-if="loading" class="loading" role="status">{{ t('common.loading') }}</p>
     <p v-else-if="error" class="notice notice-error">{{ error }}</p>
 
     <template v-else-if="data">
@@ -82,20 +82,20 @@ const formatDate = (value: string) =>
            from the claimants, sitting above the proofs so the two can be read
            against each other. -->
       <p v-if="data.item.privateNote" class="notice notice-info">
-        <strong>Private note from the finder:</strong> {{ data.item.privateNote }}
+        <strong>{{ t('admin.finderPrivateNote') }}</strong> {{ data.item.privateNote }}
       </p>
       <p v-else-if="data.item.type === 'LOST'" class="notice notice-info">
         {{ t('admin.noPrivateNoteForLost') }}
       </p>
       <p v-else class="notice notice-info">
-        No private note was left, so the proofs cannot be cross-checked against one.
+        {{ t('admin.missingPrivateNote') }}
       </p>
 
       <p v-if="data.item.status === 'CLAIMED'" class="notice notice-success">
         {{
           data.item.type === 'LOST'
             ? t('admin.foundReportApproved')
-            : 'This object has been awarded. Its contact details were emailed to the claimant.'
+            : t('admin.awardedNotice')
         }}
       </p>
 
@@ -104,11 +104,11 @@ const formatDate = (value: string) =>
           {{ t('admin.foundReports') }} ({{ data.claims.length }})
         </template>
         <template v-else>
-          {{ data.claims.length }} claim{{ data.claims.length === 1 ? '' : 's' }}
+          {{ t('admin.claimCount', { count: data.claims.length }) }}
         </template>
       </h2>
       <p v-if="data.claims.length === 0" class="empty">
-        {{ data.item.type === 'LOST' ? t('admin.noFoundReports') : 'Nobody has claimed it.' }}
+        {{ data.item.type === 'LOST' ? t('admin.noFoundReports') : t('admin.noClaims') }}
       </p>
 
       <article v-for="claim in data.claims" :key="claim.id" class="card">
@@ -117,20 +117,24 @@ const formatDate = (value: string) =>
           <StatusBadge :status="claim.status" />
         </div>
         <p class="card-meta">
-          {{ data.item.type === 'LOST' ? t('admin.foundReportDate') : 'Claimed' }}
+          {{ data.item.type === 'LOST' ? t('admin.foundReportDate') : t('admin.claimedDate') }}
           {{ formatDate(claim.createdAt) }}
         </p>
 
         <p>
           <strong>
-            {{ data.item.type === 'LOST' ? t('admin.foundReportDetails') : 'Proof:' }}
+            {{ data.item.type === 'LOST' ? t('admin.foundReportDetails') : t('admin.proof') }}
           </strong>
           {{ claim.proofDescription }}
         </p>
-        <p v-if="claim.adminQuestion"><strong>You asked:</strong> {{ claim.adminQuestion }}</p>
-        <p v-if="claim.claimantReply"><strong>They answered:</strong> {{ claim.claimantReply }}</p>
+        <p v-if="claim.adminQuestion">
+          <strong>{{ t('admin.youAsked') }}</strong> {{ claim.adminQuestion }}
+        </p>
+        <p v-if="claim.claimantReply">
+          <strong>{{ t('admin.theyAnswered') }}</strong> {{ claim.claimantReply }}
+        </p>
         <p v-if="claim.rejectionReason" class="card-meta">
-          Turned down: {{ claim.rejectionReason }}
+          {{ t('admin.turnedDown') }} {{ claim.rejectionReason }}
         </p>
 
         <p v-if="claimErrors[claim.id]" class="notice notice-error">
@@ -142,21 +146,21 @@ const formatDate = (value: string) =>
              court, and a decided claim stays decided. -->
         <template v-if="claim.status === 'PENDING'">
           <label class="field">
-            <span>Ask for more detail</span>
+            <span>{{ t('admin.askForMoreDetail') }}</span>
             <textarea
               v-model="questions[claim.id]"
               :minlength="MINIMUM"
               maxlength="1000"
-              placeholder="What was inside? What colour is the strap?"
+              :placeholder="t('admin.moreDetailPlaceholder')"
             ></textarea>
           </label>
           <label class="field">
-            <span>Or turn the claim down, with a reason</span>
+            <span>{{ t('admin.rejectWithReason') }}</span>
             <textarea
               v-model="rejections[claim.id]"
               :minlength="MINIMUM"
               maxlength="1000"
-              placeholder="The description does not match the object found."
+              :placeholder="t('admin.rejectionPlaceholder')"
             ></textarea>
           </label>
 
@@ -167,7 +171,7 @@ const formatDate = (value: string) =>
               @click="run(claim, () => approveClaim(claim.id))"
             >
               {{
-                data.item.type === 'LOST' ? t('admin.shareOwnerContact') : 'Approve and hand over'
+                data.item.type === 'LOST' ? t('admin.shareOwnerContact') : t('admin.approveAndHandOver')
               }}
             </button>
             <button
@@ -176,7 +180,7 @@ const formatDate = (value: string) =>
               :disabled="busy[claim.id] || (questions[claim.id] ?? '').trim().length < MINIMUM"
               @click="run(claim, () => requestInfo(claim.id, questions[claim.id] ?? ''))"
             >
-              Ask for detail
+              {{ t('admin.requestDetail') }}
             </button>
             <button
               type="button"
@@ -184,13 +188,13 @@ const formatDate = (value: string) =>
               :disabled="busy[claim.id] || (rejections[claim.id] ?? '').trim().length < MINIMUM"
               @click="run(claim, () => rejectClaim(claim.id, rejections[claim.id] ?? ''))"
             >
-              Reject
+              {{ t('admin.reject') }}
             </button>
           </div>
         </template>
 
         <p v-else-if="claim.status === 'INFO_REQUESTED'" class="card-meta">
-          Waiting for their answer.
+          {{ t('admin.waitingForAnswer') }}
         </p>
       </article>
     </template>

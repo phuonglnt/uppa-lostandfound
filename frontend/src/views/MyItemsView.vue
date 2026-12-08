@@ -117,10 +117,6 @@ const formatDate = (v: string) =>
         <strong>{{ t('myDeclarations.correctionAsked') }}</strong> {{ item.adminFeedback }}
       </p>
 
-      <p v-if="item.reminderSent" class="notice notice-info">
-        {{ t('myDeclarations.reminderNotice') }}
-      </p>
-
       <p v-if="itemErrors[item.id]" class="notice notice-error">{{ itemErrors[item.id] }}</p>
       <p v-if="photoMessages[item.id]" role="status">{{ photoMessages[item.id] }}</p>
 

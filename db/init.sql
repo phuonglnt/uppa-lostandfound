@@ -22,10 +22,9 @@ CREATE TABLE IF NOT EXISTS items (
     location VARCHAR(255) NULL,
     item_date DATE NOT NULL,
     private_note TEXT NULL, -- Chỉ Admin xem được (dành cho đồ FOUND)
-    status ENUM('PENDING', 'VALIDATED', 'TO_CORRECT', 'CLAIMED', 'RECOVERED', 'ARCHIVED', 'DELETED') DEFAULT 'PENDING',
+    status ENUM('PENDING', 'VALIDATED', 'TO_CORRECT', 'CLAIMED', 'RECOVERED', 'DELETED') DEFAULT 'PENDING',
     admin_feedback TEXT NULL, -- Lý do Admin yêu cầu chỉnh sửa (TO_CORRECT)
     delete_reason TEXT NULL, -- Lý do sinh viên xóa bài
-    reminder_sent BOOLEAN DEFAULT FALSE,
     user_id INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

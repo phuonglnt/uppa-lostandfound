@@ -7,7 +7,7 @@ export type UserRole = 'STUDENT' | 'ADMIN'
 export type ClaimStatus = 'PENDING' | 'INFO_REQUESTED' | 'APPROVED' | 'REJECTED'
 
 export type ItemStatus =
-  'PENDING' | 'VALIDATED' | 'TO_CORRECT' | 'CLAIMED' | 'RECOVERED' | 'ARCHIVED' | 'DELETED'
+  'PENDING' | 'VALIDATED' | 'TO_CORRECT' | 'CLAIMED' | 'RECOVERED' | 'DELETED'
 
 export interface AuthUser {
   id: number
@@ -72,6 +72,5 @@ export interface ItemPage {
 // The declarer's own view includes review feedback, their private note and reminder status.
 export interface MyItem extends Item {
   adminFeedback: string | null
-  reminderSent: boolean
   privateNote: string | null
 }

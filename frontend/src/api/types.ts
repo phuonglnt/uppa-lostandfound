@@ -7,7 +7,7 @@ export type UserRole = 'STUDENT' | 'ADMIN'
 export type ClaimStatus = 'PENDING' | 'INFO_REQUESTED' | 'APPROVED' | 'REJECTED'
 
 export type ItemStatus =
-  'PENDING' | 'VALIDATED' | 'TO_CORRECT' | 'CLAIMED' | 'RECOVERED' | 'DELETED'
+  'PENDING' | 'VALIDATED' | 'TO_CORRECT' | 'CLAIMED' | 'RECOVERED' | 'ARCHIVED' | 'DELETED'
 
 export interface AuthUser {
   id: number
@@ -62,8 +62,16 @@ export interface Item {
   photos: ItemPhoto[]
 }
 
-// The declarer's own view: adds the two fields only they and the admin see.
+export interface ItemPage {
+  items: Item[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+// The declarer's own view includes review feedback, their private note and reminder status.
 export interface MyItem extends Item {
   adminFeedback: string | null
+  reminderSent: boolean
   privateNote: string | null
 }

@@ -49,8 +49,9 @@ uppa-lostandfound/
 
 ### Existing database update
 
-New databases get the warning-history table from `db/init.sql`. For an existing
-database, apply `db/migrations/001_user_warning_history.sql` once before
-starting the updated backend.
+New databases get the warning-history table and item-reminder schema from
+`db/init.sql`. For an existing database, apply
+`db/migrations/001_user_warning_history.sql` and
+`db/migrations/002_item_reminders.sql` before starting the updated backend.
 
 ---

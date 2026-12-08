@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '@/api/client'
 import { createItem } from '@/api/items'
 
 const router = useRouter()
+const { t } = useI18n()
 
 const type = ref<'FOUND' | 'LOST'>('FOUND')
 const title = ref('')
@@ -67,10 +69,8 @@ async function submit() {
 
 <template>
   <section>
-    <h1>Declare an object</h1>
-    <p class="page-intro">
-      A declaration is published once a member of the team has reviewed it.
-    </p>
+    <h1>{{ t('declareForm.title') }}</h1>
+    <p class="page-intro">{{ t('declareForm.intro') }}</p>
 
     <div class="card">
       <p v-if="error" class="notice notice-error">{{ error }}</p>
@@ -82,69 +82,67 @@ async function submit() {
             :class="type === 'FOUND' ? '' : 'secondary'"
             @click="type = 'FOUND'"
           >
-            I found something
+            {{ t('declareForm.foundAction') }}
           </button>
           <button
             type="button"
             :class="type === 'LOST' ? '' : 'secondary'"
             @click="type = 'LOST'"
           >
-            I lost something
+            {{ t('declareForm.lostAction') }}
           </button>
         </div>
 
         <label class="field">
-          <span>What is it?</span>
+          <span>{{ t('declareForm.titleLabel') }}</span>
           <input v-model.trim="title" required minlength="3" maxlength="255"
-                 placeholder="Black leather wallet" />
+                 :placeholder="t('declareForm.titlePlaceholder')" />
         </label>
 
         <label class="field">
-          <span>Category</span>
+          <span>{{ t('declareForm.category') }}</span>
           <select v-model="category" required>
-            <option value="" disabled>Choose one</option>
+            <option value="" disabled>{{ t('declareForm.chooseCategory') }}</option>
             <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
           </select>
         </label>
 
         <label class="field">
-          <span>{{ type === 'FOUND' ? 'Where did you find it?' : 'Where did you lose it?' }}</span>
-          <input v-model.trim="location" maxlength="255" placeholder="Main library, second floor" />
+          <span>{{ t(type === 'FOUND' ? 'declareForm.whereFound' : 'declareForm.whereLost') }}</span>
+          <input v-model.trim="location" maxlength="255"
+                 :placeholder="t('declareForm.locationPlaceholder')" />
         </label>
 
         <label class="field">
-          <span>{{ type === 'FOUND' ? 'When did you find it?' : 'When did you lose it?' }}</span>
+          <span>{{ t(type === 'FOUND' ? 'declareForm.whenFound' : 'declareForm.whenLost') }}</span>
           <input v-model="itemDate" type="date" required />
         </label>
 
         <label class="field">
-          <span>Description</span>
+          <span>{{ t('declareForm.description') }}</span>
           <textarea v-model.trim="description" maxlength="2000"
-                    placeholder="Anything visible on the outside."></textarea>
+                    :placeholder="t('declareForm.descriptionPlaceholder')"></textarea>
         </label>
 
         <!-- Only for a found object, and the wording says why it is private:
              a declarer who writes everything in the public description leaves
              the admin nothing to check competing claims against. -->
         <label v-if="type === 'FOUND'" class="field">
-          <span>A detail you keep to yourself</span>
+          <span>{{ t('declareForm.privateNote') }}</span>
           <textarea v-model.trim="privateNote" maxlength="2000"
-                    placeholder="What was inside, a mark only the owner would know."></textarea>
+                    :placeholder="t('declareForm.privateNotePlaceholder')"></textarea>
           <span class="hint">
-            Never shown publicly. The team uses it to decide between people who
-            claim the same object, so keep it out of the description above.
+            {{ t('declareForm.privateNoteHint') }}
           </span>
         </label>
 
         <label class="field">
-          <span>Photos</span>
+          <span>{{ t('declareForm.photos') }}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple
                  required @change="onFiles" />
           <span class="hint">
-            {{ type === 'FOUND'
-              ? 'At least two: the front and the back.'
-              : 'At least one.' }}
-            JPEG, PNG or WebP, up to 5 MB each.
+            {{ t(type === 'FOUND' ? 'declareForm.foundPhotoHint' : 'declareForm.lostPhotoHint') }}
+            {{ t('declareForm.photoFormatHint') }}
           </span>
         </label>
 
@@ -154,11 +152,11 @@ async function submit() {
         </div>
 
         <p v-if="photos.length && !enoughPhotos" class="notice notice-error">
-          {{ requiredPhotos }} photos are required, {{ photos.length }} selected.
+          {{ t('declareForm.photoCountError', { required: requiredPhotos, selected: photos.length }) }}
         </p>
 
         <button type="submit" :disabled="submitting || !enoughPhotos">
-          {{ submitting ? 'Sending…' : 'Submit for review' }}
+          {{ t(submitting ? 'declareForm.sending' : 'declareForm.submit') }}
         </button>
       </form>
     </div>

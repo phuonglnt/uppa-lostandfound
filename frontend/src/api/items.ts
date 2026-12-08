@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Item, MyItem } from './types'
+import type { Item, ItemPage, MyItem } from './types'
 
 export interface ItemFilters {
   q?: string
@@ -19,6 +19,11 @@ export async function fetchItems(filters: ItemFilters = {}): Promise<Item[]> {
 
 export async function fetchItem(id: number): Promise<Item> {
   const { data } = await api.get<Item>(`/items/${id}`)
+  return data
+}
+
+export async function fetchItemPage(filters: ItemFilters, page: number): Promise<ItemPage> {
+  const { data } = await api.get<ItemPage>('/items', { params: { ...filters, page } })
   return data
 }
 
@@ -53,6 +58,15 @@ export async function createItem(
   }
 
   const { data } = await api.post<Item>('/items', form, {
+    headers: { 'Content-Type': undefined },
+  })
+  return data
+}
+
+export async function replaceItemPhotos(id: number, photos: File[]): Promise<Item> {
+  const form = new FormData()
+  for (const photo of photos) form.append('photos', photo)
+  const { data } = await api.patch<Item>(`/items/${id}/photos`, form, {
     headers: { 'Content-Type': undefined },
   })
   return data

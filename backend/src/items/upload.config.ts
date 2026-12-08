@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { extname, join } from 'node:path';
-import { diskStorage } from 'multer';
+import { join } from 'node:path';
+import { diskStorage, memoryStorage } from 'multer';
 
 // Files live on disk and the database keeps only their paths. Storing images
 // as BLOBs bloats every query that touches the table, and a web server
@@ -13,17 +13,25 @@ if (!existsSync(UPLOAD_DIR)) {
   mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+const EXTENSIONS: ReadonlyMap<string, string> = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+]);
+
+export function newPhotoFilename(mimetype: string): string {
+  const extension = EXTENSIONS.get(mimetype);
+  if (!extension) {
+    throw new BadRequestException('Only JPEG, PNG and WebP images are accepted.');
+  }
+  return `${randomBytes(16).toString('hex')}${extension}`;
+}
 
 export const PHOTO_UPLOAD = {
   storage: diskStorage({
     destination: UPLOAD_DIR,
     filename: (_req, file, callback) => {
-      // The name the browser sent is never reused: it can contain "../",
-      // a null byte, or simply collide with another upload. A random name
-      // plus the validated extension avoids all three.
-      const name = randomBytes(16).toString('hex');
-      callback(null, `${name}${extname(file.originalname).toLowerCase()}`);
+      callback(null, newPhotoFilename(file.mimetype));
     },
   }),
   limits: {
@@ -39,7 +47,7 @@ export const PHOTO_UPLOAD = {
     // The browser supplies this header, so it is a convenience check, not a
     // guarantee. Treat everything under uploads/ as untrusted: it is served
     // as a static file and never executed.
-    if (!ALLOWED.includes(file.mimetype)) {
+    if (!EXTENSIONS.has(file.mimetype)) {
       return callback(
         new BadRequestException('Only JPEG, PNG and WebP images are accepted.'),
         false,
@@ -48,3 +56,6 @@ export const PHOTO_UPLOAD = {
     callback(null, true);
   },
 };
+
+// Keep replacements off disk until the owner and declaration state are checked.
+export const PHOTO_REPLACEMENT_UPLOAD = { ...PHOTO_UPLOAD, storage: memoryStorage() };

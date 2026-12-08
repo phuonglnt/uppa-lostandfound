@@ -20,6 +20,7 @@ export enum ItemStatus {
   TO_CORRECT = 'TO_CORRECT',
   CLAIMED = 'CLAIMED',
   RECOVERED = 'RECOVERED',
+  ARCHIVED = 'ARCHIVED',
   DELETED = 'DELETED',
 }
 
@@ -60,6 +61,9 @@ export class Item {
 
   @Column({ name: 'delete_reason', type: 'text', nullable: true })
   deleteReason: string | null;
+
+  @Column({ name: 'reminder_sent', default: false })
+  reminderSent: boolean;
 
   @Column({ name: 'user_id' })
   userId: number;

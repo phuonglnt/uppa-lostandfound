@@ -50,8 +50,9 @@ uppa-lostandfound/
 
 ### Mise à jour d'une base existante
 
-Une nouvelle base reçoit la table d'historique des avertissements via
-`db/init.sql`. Pour une base existante, appliquer une fois
-`db/migrations/001_user_warning_history.sql` avant de démarrer le backend mis à jour.
+Une nouvelle base reçoit la table d'historique des avertissements et le schéma
+des rappels d'objets via `db/init.sql`. Pour une base existante, appliquer
+`db/migrations/001_user_warning_history.sql` et
+`db/migrations/002_item_reminders.sql` avant de démarrer le backend mis à jour.
 
 ---

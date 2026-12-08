@@ -8,6 +8,7 @@ export const ITEM_STATUSES = [
   'TO_CORRECT',
   'CLAIMED',
   'RECOVERED',
+  'ARCHIVED',
   'DELETED',
 ] as const;
 

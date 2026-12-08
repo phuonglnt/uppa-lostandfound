@@ -53,6 +53,11 @@ export interface MyClaim {
 // An item as the student browses it. Served by the other half of the project;
 // locally it comes from the stand-in in local-dev/. Note what is absent:
 // privateNote never reaches a student.
+export interface ItemPhoto {
+  url: string
+  label: string | null
+}
+
 export interface Item {
   id: number
   title: string
@@ -63,4 +68,11 @@ export interface Item {
   itemDate: string
   status: ItemStatus
   createdAt: string
+  photos: ItemPhoto[]
+}
+
+// The declarer's own view: adds the two fields only they and the admin see.
+export interface MyItem extends Item {
+  adminFeedback: string | null
+  privateNote: string | null
 }

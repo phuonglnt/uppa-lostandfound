@@ -7,6 +7,8 @@
     "restoring": "Restoring your session…"
   },
   "menu": {
+    "declare": "Declare an object",
+    "myItems": "My declarations",
     "myClaims": "My claims",
     "review": "Moderation",
     "lightTheme": "☀ Light theme",

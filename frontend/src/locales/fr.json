@@ -7,6 +7,8 @@
     "restoring": "Restauration de votre session…"
   },
   "menu": {
+    "declare": "Déclarer un objet",
+    "myItems": "Mes déclarations",
     "myClaims": "Mes demandes",
     "review": "Modération",
     "lightTheme": "☀ Thème clair",

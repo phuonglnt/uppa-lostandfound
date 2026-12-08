@@ -41,6 +41,10 @@ services:
       - "3000:3000"
     volumes:
       - ./backend/src:/app/src
+      # Uploaded pictures survive a rebuild: without this, every image
+      # disappears the moment the container is recreated while the rows that
+      # point at them stay behind.
+      - uploads_data:/app/uploads
     command: npm run start:dev
     environment:
       DB_HOST: mysql
@@ -93,3 +97,4 @@ services:
 
 volumes:
   mysql_data:
+  uploads_data:

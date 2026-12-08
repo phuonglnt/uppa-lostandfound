@@ -71,6 +71,12 @@ onBeforeUnmount(() => {
     <div v-if="open" class="menu" role="menu">
       <p class="menu-email">{{ auth.user?.email }}</p>
 
+      <RouterLink to="/declare" role="menuitem" @click="close">
+        {{ t('menu.declare') }}
+      </RouterLink>
+      <RouterLink to="/my-items" role="menuitem" @click="close">
+        {{ t('menu.myItems') }}
+      </RouterLink>
       <RouterLink to="/my-claims" role="menuitem" @click="close">
         {{ t('menu.myClaims') }}
       </RouterLink>

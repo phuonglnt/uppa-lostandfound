@@ -1,4 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'node:path';
 
 // Shared by main.ts and the end-to-end tests. Keeping this in one place is
 // what makes the tests trustworthy: a prefix or a pipe configured only in
@@ -6,6 +8,14 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 // application that does not exist in production.
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api');
+
+  // Uploaded pictures are served straight from disk, outside the /api prefix.
+  // Everything under this directory arrived from a browser, so it is served
+  // as inert static content and never executed.
+  (app as NestExpressApplication).useStaticAssets(
+    join(process.cwd(), 'uploads'),
+    { prefix: '/uploads/' },
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({

@@ -1,0 +1,439 @@
+diff --git a/backend/package.json b/backend/package.json
+index 8423366..3cc1879 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -25,6 +25,7 @@
+     "@nestjs/common": "^12.0.1",
+     "@nestjs/core": "^12.0.1",
+     "@nestjs/jwt": "^12.0.5",
++    "@nestjs/mapped-types": "^12.0.1",
+     "@nestjs/passport": "^12.0.2",
+     "@nestjs/platform-express": "^12.0.1",
+     "@nestjs/schedule": "^12.0.4",
+diff --git a/backend/src/app.module.ts b/backend/src/app.module.ts
+--- a/backend/src/app.module.ts
++++ b/backend/src/app.module.ts
+@@ -3,11 +3,15 @@ import { TypeOrmModule } from '@nestjs/typeorm';
++import { ScheduleModule } from '@nestjs/schedule';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { Claim } from './entities/claim.entity';
++import { Item } from './entities/item.entity';
++import { ItemPhoto } from './entities/item-photo.entity';
+ import { User } from './entities/user.entity';
+ import { HealthController } from './health.controller';
+ import { AdminModule } from './admin/admin.module';
+ import { AuthModule } from './auth/auth.module';
+ import { ClaimsModule } from './claims/claims.module';
++import { ItemsModule } from './items/items.module';
+ 
+ @Module({
+   imports: [
+@@ -18,11 +22,13 @@ import { ClaimsModule } from './claims/claims.module';
+       username: process.env.DB_USER,
+       password: process.env.DB_PASSWORD,
+       database: process.env.DB_NAME,
+-      entities: [User, Claim],
++      entities: [User, Claim, Item, ItemPhoto],
+       synchronize: false,
+     }),
++    ScheduleModule.forRoot(),
+     AuthModule,
+     ClaimsModule,
++    ItemsModule,
+     AdminModule,
+   ],
+   controllers: [AppController, HealthController],
+diff --git a/backend/src/app.setup.ts b/backend/src/app.setup.ts
+index b438a0d..9561381 100644
+--- a/backend/src/app.setup.ts
++++ b/backend/src/app.setup.ts
+@@ -1,4 +1,6 @@
+ import { INestApplication, ValidationPipe } from '@nestjs/common';
++import type { NestExpressApplication } from '@nestjs/platform-express';
++import { join } from 'node:path';
+ 
+ // Shared by main.ts and the end-to-end tests. Keeping this in one place is
+ // what makes the tests trustworthy: a prefix or a pipe configured only in
+@@ -7,6 +9,14 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
+ export function configureApp(app: INestApplication): void {
+   app.setGlobalPrefix('api');
+ 
++  // Uploaded pictures are served straight from disk, outside the /api prefix.
++  // Everything under this directory arrived from a browser, so it is served
++  // as inert static content and never executed.
++  (app as NestExpressApplication).useStaticAssets(
++    join(process.cwd(), 'uploads'),
++    { prefix: '/uploads/' },
++  );
++
+   app.useGlobalPipes(
+     new ValidationPipe({
+       // Strip any property the DTO does not declare.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 5f2ea26..10c29e0 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -41,6 +41,10 @@ services:
+       - "3000:3000"
+     volumes:
+       - ./backend/src:/app/src
++      # Uploaded pictures survive a rebuild: without this, every image
++      # disappears the moment the container is recreated while the rows that
++      # point at them stay behind.
++      - uploads_data:/app/uploads
+     command: npm run start:dev
+     environment:
+       DB_HOST: mysql
+@@ -92,4 +96,5 @@ services:
+         condition: service_healthy
+ 
+ volumes:
+-  mysql_data:
+\ No newline at end of file
++  mysql_data:
++  uploads_data:
+\ No newline at end of file
+diff --git a/frontend/nginx.conf b/frontend/nginx.conf
+--- a/frontend/nginx.conf
++++ b/frontend/nginx.conf
+@@ -9,6 +9,16 @@ server {
+     # sees one origin and no CORS headers are needed anywhere. It mirrors what
+     # the Vite dev server does, which keeps development and production honest
+     # about each other.
++    # Pictures uploaded with a declaration. Served by the backend from disk,
++    # outside the /api prefix, so they must be routed explicitly or the SPA
++    # fallback below would answer with index.html.
++    location /uploads/ {
++        proxy_pass http://backend:3000;
++        proxy_http_version 1.1;
++        proxy_set_header Host $host;
++    }
++
+     location /api/ {
++        client_max_body_size 32m;
+         proxy_pass http://backend:3000;
+         proxy_http_version 1.1;
+diff --git a/frontend/src/App.vue b/frontend/src/App.vue
+index f4dd7a2..39d4f73 100644
+--- a/frontend/src/App.vue
++++ b/frontend/src/App.vue
+@@ -19,6 +19,8 @@ function signOut() {
+       <RouterLink to="/">Items</RouterLink>
+       <!-- Hidden rather than disabled while signed out: a link that cannot
+            lead anywhere is noise, and the router guard would bounce it. -->
++      <RouterLink v-if="auth.isAuthenticated" to="/declare">Declare</RouterLink>
++      <RouterLink v-if="auth.isAuthenticated" to="/my-items">My declarations</RouterLink>
+       <RouterLink v-if="auth.isAuthenticated" to="/my-claims">My claims</RouterLink>
+       <RouterLink v-if="auth.isAdmin" to="/admin">Review</RouterLink>
+     </nav>
+diff --git a/frontend/src/api/items.ts b/frontend/src/api/items.ts
+--- a/frontend/src/api/items.ts
++++ b/frontend/src/api/items.ts
+@@ -1,16 +1,19 @@
+ import { api } from './client'
+-import type { Item } from './types'
+-
+-// Read-only access to the items the other half of the project owns. Our
+-// screens need the list because a student cannot claim an object they cannot
+-// see; declaring, editing and photo upload are not ours and are absent here
+-// on purpose.
+-//
+-// Locally these calls are answered by the stand-in in local-dev/, through the
+-// Vite proxy. Nothing in this file knows or cares.
+-
+-export async function fetchItems(): Promise<Item[]> {
+-  const { data } = await api.get<Item[]>('/items')
++import type { Item, ItemPage, MyItem } from './types'
++
++export interface ItemFilters {
++  q?: string
++  category?: string
++  type?: 'LOST' | 'FOUND'
++}
++
++export async function fetchItems(filters: ItemFilters = {}): Promise<Item[]> {
++  // Empty strings are dropped rather than sent: "?q=" would reach the backend
++  // as a filter on the empty string instead of as no filter at all.
++  const params = Object.fromEntries(
++    Object.entries(filters).filter(([, value]) => value),
++  )
++  const { data } = await api.get<Item[]>('/items', { params })
+   return data
+ }
+ 
+@@ -18,3 +21,58 @@ export async function fetchItem(id: number): Promise<Item> {
+   const { data } = await api.get<Item>(`/items/${id}`)
+   return data
+ }
++
++export async function fetchItemPage(filters: ItemFilters, page: number): Promise<ItemPage> {
++  const { data } = await api.get<ItemPage>('/items', { params: { ...filters, page } })
++  return data
++}
++
++export async function fetchMyItems(): Promise<MyItem[]> {
++  const { data } = await api.get<MyItem[]>('/items/mine')
++  return data
++}
++
++export interface NewItem {
++  title: string
++  category: string
++  type: 'LOST' | 'FOUND'
++  itemDate: string
++  description?: string
++  location?: string
++  privateNote?: string
++}
++
++export async function createItem(
++  item: NewItem,
++  photos: File[],
++): Promise<Item> {
++  // FormData, not JSON: files cannot travel in a JSON body. The Content-Type
++  // header is deliberately left for the browser to set, because it has to
++  // include the multipart boundary, which we cannot know here.
++  const form = new FormData()
++  for (const [key, value] of Object.entries(item)) {
++    if (value) form.append(key, value)
++  }
++  for (const photo of photos) {
++    form.append('photos', photo)
++  }
++
++  const { data } = await api.post<Item>('/items', form, {
++    headers: { 'Content-Type': undefined },
++  })
++  return data
++}
++
++export async function replaceItemPhotos(id: number, photos: File[]): Promise<Item> {
++  const form = new FormData()
++  for (const photo of photos) form.append('photos', photo)
++  const { data } = await api.patch<Item>(`/items/${id}/photos`, form, {
++    headers: { 'Content-Type': undefined },
++  })
++  return data
++}
++
++export async function deleteItem(id: number, reason: string) {
++  const { data } = await api.delete(`/items/${id}`, { data: { reason } })
++  return data
++}
+diff --git a/frontend/src/api/types.ts b/frontend/src/api/types.ts
+--- a/frontend/src/api/types.ts
++++ b/frontend/src/api/types.ts
+@@ -53,6 +53,11 @@ export interface MyClaim {
+ // An item as the student browses it. Served by the other half of the project;
+ // locally it comes from the stand-in in local-dev/. Note what is absent:
+ // privateNote never reaches a student.
++export interface ItemPhoto {
++  url: string
++  label: string | null
++}
++
+ export interface Item {
+   id: number
+   title: string
+@@ -63,4 +68,19 @@ export interface Item {
+   itemDate: string
+   status: ItemStatus
+   createdAt: string
++  photos: ItemPhoto[]
++}
++
++export interface ItemPage {
++  items: Item[]
++  total: number
++  page: number
++  pageSize: number
++}
++
++// The declarer's own view includes review feedback, their private note and reminder status.
++export interface MyItem extends Item {
++  adminFeedback: string | null
++  reminderSent: boolean
++  privateNote: string | null
+ }
+diff --git a/frontend/src/router/index.ts b/frontend/src/router/index.ts
+index 64199ae..61997e7 100644
+--- a/frontend/src/router/index.ts
++++ b/frontend/src/router/index.ts
+@@ -73,7 +73,19 @@ const router = createRouter({
+       meta: { requiresAdmin: true },
+     },
+ 
+-    // --- Items (the other half of the project adds its routes here) ----
++    // --- Items ---------------------------------------------------------
++    {
++      path: '/declare',
++      name: 'declare',
++      component: () => import('../views/DeclareItemView.vue'),
++      meta: { requiresAuth: true },
++    },
++    {
++      path: '/my-items',
++      name: 'my-items',
++      component: () => import('../views/MyItemsView.vue'),
++      meta: { requiresAuth: true },
++    },
+ 
+     {
+       path: '/about',
+diff --git a/frontend/src/views/HomeView.vue b/frontend/src/views/HomeView.vue
+--- a/frontend/src/views/HomeView.vue
++++ b/frontend/src/views/HomeView.vue
+@@ -1,5 +1,5 @@
+ <script setup lang="ts">
+-import { onMounted, ref } from 'vue'
++import { onMounted, ref, watch } from 'vue'
+ import { errorMessage } from '@/api/client'
+-import { fetchItems } from '@/api/items'
++import { fetchItemPage } from '@/api/items'
+ import type { Item } from '@/api/types'
+@@ -11,61 +11,122 @@ const items = ref<Item[]>([])
+ const loading = ref(true)
+ const error = ref('')
+ 
+-onMounted(async () => {
++const page = ref(1)
++const pageCount = ref(1)
++let requestId = 0
++const q = ref('')
++const submittedQuery = ref('')
++const category = ref('')
++const type = ref<'' | 'LOST' | 'FOUND'>('')
++
++const CATEGORIES = [
++  'wallet', 'keys', 'phone', 'bags', 'clothes',
++  'electronics', 'papers', 'other',
++]
++
++async function load(targetPage = 1) {
++  const currentRequest = ++requestId
++  loading.value = true
++  error.value = ''
+   try {
+-    items.value = await fetchItems()
++    const result = await fetchItemPage({
++      q: submittedQuery.value || undefined,
++      category: category.value || undefined,
++      type: type.value || undefined,
++    }, targetPage)
++    if (currentRequest !== requestId) return
++    pageCount.value = Math.max(1, Math.ceil(result.total / result.pageSize))
++    if (result.page > pageCount.value) {
++      await load(pageCount.value)
++      return
++    }
++    items.value = result.items
++    page.value = result.page
+   } catch (caught) {
+-    error.value = errorMessage(caught, 'Could not load the found items.')
++    if (currentRequest === requestId) {
++      error.value = errorMessage(caught, 'Could not load the catalogue.')
++    }
+   } finally {
+-    loading.value = false
++    if (currentRequest === requestId) loading.value = false
+   }
+-})
++}
++
++onMounted(() => load())
+ 
+-const formatDate = (value: string) =>
+-  new Date(value).toLocaleDateString(undefined, {
+-    day: 'numeric',
+-    month: 'long',
+-    year: 'numeric',
+-  })
++// The dropdowns apply at once; the text box waits for the form to be
++// submitted, so a search is not re-run on every keystroke.
++function search() {
++  submittedQuery.value = q.value
++  return load()
++}
++
++watch([category, type], () => load())
++
++const formatDate = (v: string) =>
++  new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+ </script>
+ 
+ <template>
+   <section>
+-    <h1>Found items</h1>
++    <h1>Lost and found</h1>
+     <p class="page-intro">
+       Recognise something? Open it and tell us what proves it is yours.
+     </p>
+ 
+-    <!-- Searching and filtering by category belong to the other half of the
+-         project and will appear above this list. -->
++    <form class="card" @submit.prevent="search">
++      <div class="button-row">
++        <input v-model.trim="q" type="search" placeholder="Search a word in the title or description"
++               style="flex:1 1 16rem" />
++        <select v-model="category" style="flex:0 1 10rem">
++          <option value="">Any category</option>
++          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
++        </select>
++        <select v-model="type" style="flex:0 1 9rem">
++          <option value="">Lost and found</option>
++          <option value="FOUND">Found objects</option>
++          <option value="LOST">Lost objects</option>
++        </select>
++        <button type="submit">Search</button>
++      </div>
++    </form>
+ 
+     <p v-if="!auth.isAuthenticated" class="notice notice-info">
+-      <RouterLink to="/login">Sign in</RouterLink> to file a claim.
++      <RouterLink to="/login">Sign in</RouterLink> to declare an object or file a claim.
+     </p>
+ 
+     <p v-if="loading" class="loading" role="status">Loading…</p>
+     <p v-else-if="error" class="notice notice-error">{{ error }}</p>
+-    <p v-else-if="items.length === 0" class="empty">
+-      Nothing has been handed in yet.
+-    </p>
++    <p v-else-if="items.length === 0" class="empty">Nothing matches that search.</p>
+ 
+     <div v-else class="card-grid">
+       <article v-for="item in items" :key="item.id" class="card">
++        <img v-if="item.photos[0]" :src="item.photos[0].url" :alt="item.title"
++             style="width:100%;height:150px;object-fit:cover;border-radius:6px;margin-bottom:0.6rem" />
+         <div class="card-header">
+           <h2>{{ item.title }}</h2>
++          <span class="badge" :class="item.type === 'FOUND' ? 'badge-validated' : 'badge-pending'">
++            {{ item.type === 'FOUND' ? 'Found' : 'Lost' }}
++          </span>
+         </div>
+         <p class="card-meta">
+-          {{ item.category }} · found {{ formatDate(item.itemDate) }}
++          {{ item.category }} · {{ formatDate(item.itemDate) }}
+           <template v-if="item.location"> · {{ item.location }}</template>
+         </p>
+         <p v-if="item.description">{{ item.description }}</p>
+ 
+-        <!-- Guarded in the router as well; hiding it here just avoids
+-             offering an action that would bounce to the login form. -->
+-        <RouterLink v-if="auth.isAuthenticated" :to="`/items/${item.id}/claim`">
++        <!-- Only a found object can be claimed: a lost notice is someone
++             looking for their own property. -->
++        <RouterLink v-if="auth.isAuthenticated && item.type === 'FOUND'"
++                    :to="`/items/${item.id}/claim`">
+           <button type="button">This is mine</button>
+         </RouterLink>
+       </article>
+     </div>
++
++    <nav v-if="!loading && !error && pageCount > 1" class="button-row" aria-label="Catalogue pages">
++      <button type="button" :disabled="page === 1" @click="load(page - 1)">Previous</button>
++      <span aria-live="polite">Page {{ page }} of {{ pageCount }}</span>
++      <button type="button" :disabled="page >= pageCount" @click="load(page + 1)">Next</button>
++    </nav>
+   </section>
+ </template>

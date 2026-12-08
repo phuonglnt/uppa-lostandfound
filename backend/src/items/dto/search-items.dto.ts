@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { ItemType } from '../../entities/item.entity';
 
 export class SearchItemsDto {
@@ -20,4 +20,18 @@ export class SearchItemsDto {
     message: 'type must be LOST or FOUND.',
   })
   type?: ItemType;
+
+  @IsOptional()
+  @Transform(({ value }) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value)
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000)
+  page?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
 }

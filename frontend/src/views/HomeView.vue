@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { errorMessage } from '@/api/client'
-import { fetchItems } from '@/api/items'
+import { fetchItemPage } from '@/api/items'
 import type { Item } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
@@ -11,7 +11,11 @@ const items = ref<Item[]>([])
 const loading = ref(true)
 const error = ref('')
 
+const page = ref(1)
+const pageCount = ref(1)
+let requestId = 0
 const q = ref('')
+const submittedQuery = ref('')
 const category = ref('')
 const type = ref<'' | 'LOST' | 'FOUND'>('')
 
@@ -20,27 +24,43 @@ const CATEGORIES = [
   'electronics', 'papers', 'other',
 ]
 
-async function load() {
+async function load(targetPage = 1) {
+  const currentRequest = ++requestId
   loading.value = true
   error.value = ''
   try {
-    items.value = await fetchItems({
-      q: q.value || undefined,
+    const result = await fetchItemPage({
+      q: submittedQuery.value || undefined,
       category: category.value || undefined,
       type: type.value || undefined,
-    })
+    }, targetPage)
+    if (currentRequest !== requestId) return
+    pageCount.value = Math.max(1, Math.ceil(result.total / result.pageSize))
+    if (result.page > pageCount.value) {
+      await load(pageCount.value)
+      return
+    }
+    items.value = result.items
+    page.value = result.page
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load the catalogue.')
+    if (currentRequest === requestId) {
+      error.value = errorMessage(caught, 'Could not load the catalogue.')
+    }
   } finally {
-    loading.value = false
+    if (currentRequest === requestId) loading.value = false
   }
 }
 
-onMounted(load)
+onMounted(() => load())
 
 // The dropdowns apply at once; the text box waits for the form to be
 // submitted, so a search is not re-run on every keystroke.
-watch([category, type], load)
+function search() {
+  submittedQuery.value = q.value
+  return load()
+}
+
+watch([category, type], () => load())
 
 const formatDate = (v: string) =>
   new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -53,7 +73,7 @@ const formatDate = (v: string) =>
       Recognise something? Open it and tell us what proves it is yours.
     </p>
 
-    <form class="card" @submit.prevent="load">
+    <form class="card" @submit.prevent="search">
       <div class="button-row">
         <input v-model.trim="q" type="search" placeholder="Search a word in the title or description"
                style="flex:1 1 16rem" />
@@ -102,5 +122,11 @@ const formatDate = (v: string) =>
         </RouterLink>
       </article>
     </div>
+
+    <nav v-if="!loading && !error && pageCount > 1" class="button-row" aria-label="Catalogue pages">
+      <button type="button" :disabled="page === 1" @click="load(page - 1)">Previous</button>
+      <span aria-live="polite">Page {{ page }} of {{ pageCount }}</span>
+      <button type="button" :disabled="page >= pageCount" @click="load(page + 1)">Next</button>
+    </nav>
   </section>
 </template>

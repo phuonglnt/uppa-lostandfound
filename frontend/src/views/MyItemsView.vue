@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { errorMessage } from '@/api/client'
-import { deleteItem, fetchMyItems } from '@/api/items'
+import { deleteItem, fetchMyItems, replaceItemPhotos } from '@/api/items'
 import type { MyItem } from '@/api/types'
 import StatusBadge from '@/components/StatusBadge.vue'
 
@@ -12,6 +12,7 @@ const error = ref('')
 const reasons = ref<Record<number, string>>({})
 const busy = ref<Record<number, boolean>>({})
 const itemErrors = ref<Record<number, string>>({})
+const photoMessages = ref<Record<number, string>>({})
 const MINIMUM = 10
 
 async function load() {
@@ -32,6 +33,37 @@ async function withdraw(item: MyItem) {
     await deleteItem(item.id, (reasons.value[item.id] ?? '').trim())
     // The row is marked DELETED server side and disappears from this list.
     items.value = items.value.filter((i) => i.id !== item.id)
+  } catch (caught) {
+    itemErrors.value[item.id] = errorMessage(caught)
+  } finally {
+    busy.value[item.id] = false
+  }
+}
+
+async function replacePhotos(item: MyItem, event: SubmitEvent) {
+  const form = event.currentTarget as HTMLFormElement
+  const selected = new FormData(form).getAll('photos')
+    .filter((entry): entry is File => entry instanceof File && entry.name !== '')
+  const minimum = item.type === 'FOUND' ? 2 : 1
+  itemErrors.value[item.id] = ''
+  photoMessages.value[item.id] = ''
+  if (selected.length < minimum || selected.length > 6) {
+    itemErrors.value[item.id] = `Choose between ${minimum} and 6 photos.`
+    return
+  }
+  if (selected.some((file) => file.size > 5 * 1024 * 1024)) {
+    itemErrors.value[item.id] = 'Each photo must be 5 MB or less.'
+    return
+  }
+
+  busy.value[item.id] = true
+  try {
+    const updated = await replaceItemPhotos(item.id, selected)
+    items.value = items.value.map((entry) => entry.id === item.id
+      ? { ...entry, ...updated, adminFeedback: null }
+      : entry)
+    form.reset()
+    photoMessages.value[item.id] = 'Photos replaced. Your declaration is awaiting review.'
   } catch (caught) {
     itemErrors.value[item.id] = errorMessage(caught)
   } finally {
@@ -82,7 +114,27 @@ const formatDate = (v: string) =>
         <strong>A correction was asked for:</strong> {{ item.adminFeedback }}
       </p>
 
+      <p v-if="item.reminderSent" class="notice notice-info">
+        Your found item is still listed ten days after you declared it. If you have returned it,
+        you can withdraw the declaration below.
+      </p>
+
       <p v-if="itemErrors[item.id]" class="notice notice-error">{{ itemErrors[item.id] }}</p>
+      <p v-if="photoMessages[item.id]" role="status">{{ photoMessages[item.id] }}</p>
+
+      <form v-if="item.status === 'PENDING' || item.status === 'TO_CORRECT'"
+            @submit.prevent="replacePhotos(item, $event)">
+        <label class="field">
+          <span>Replace all photos</span>
+          <input name="photos" type="file" accept="image/jpeg,image/png,image/webp"
+                 multiple required :disabled="busy[item.id]" />
+          <span class="hint">
+            {{ item.type === 'FOUND' ? 'Choose front and back photos.' : 'Choose at least one photo.' }}
+            Up to six photos, 5 MB each.
+          </span>
+        </label>
+        <button type="submit" :disabled="busy[item.id]">Replace photos</button>
+      </form>
 
       <!-- A handed-over object cannot be withdrawn: the backend answers 409,
            so the control is not offered. -->

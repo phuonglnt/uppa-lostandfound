@@ -20,7 +20,7 @@ import { CreateItemDto } from './dto/create-item.dto';
 import { DeleteItemDto } from './dto/delete-item.dto';
 import { SearchItemsDto } from './dto/search-items.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
-import { PHOTO_UPLOAD } from './upload.config';
+import { PHOTO_REPLACEMENT_UPLOAD, PHOTO_UPLOAD } from './upload.config';
 
 @Controller('items')
 export class ItemsController {
@@ -69,6 +69,17 @@ export class ItemsController {
     @CurrentUser('sub') userId: number,
   ) {
     return this.itemsService.update(id, dto, userId);
+  }
+
+  @Patch(':id/photos')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FilesInterceptor('photos', 6, PHOTO_REPLACEMENT_UPLOAD))
+  replacePhotos(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFiles() files: Express.Multer.File[],
+    @CurrentUser('sub') userId: number,
+  ) {
+    return this.itemsService.replacePhotos(id, files ?? [], userId);
   }
 
   // A body on DELETE is unusual but correct here: withdrawing a declaration

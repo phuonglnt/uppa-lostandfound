@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { Claim } from './entities/claim.entity';
@@ -24,6 +25,7 @@ import { ItemsModule } from './items/items.module';
       entities: [User, Claim, Item, ItemPhoto],
       synchronize: false,
     }),
+    ScheduleModule.forRoot(),
     AuthModule,
     ClaimsModule,
     ItemsModule,

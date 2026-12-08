@@ -23,11 +23,8 @@
 10. En tant qu'administrateur, si plusieurs étudiants réclament le même objet, je peux demander une description plus précise (caractéristiques, lieu de perte) pour identifier le vrai propriétaire.
 11. En tant qu'administrateur, je peux valider une demande de récupération. Dans ce cas, le système envoie l'email de l'étudiant qui a trouvé l'objet à l'étudiant qui le réclame. L'objet n'apparaît plus dans la liste publique.
 12. En tant qu'administrateur, je peux refuser une demande de récupération si la description donnée par l'étudiant ne correspond pas aux caractéristiques réelles de l'objet, ou si l'étudiant ne répond pas à la demande d'informations supplémentaires.
+13. En tant qu'étudiant qui trouve un objet déclaré perdu, je peux signaler où et quand je l'ai trouvé. Après validation par un administrateur, le système m'envoie les coordonnées de la personne qui a déclaré l'objet perdu, et l'annonce disparaît de la liste publique.
 
 ## Clôture
-13. En tant qu'étudiant ayant trouvé l'objet, je confirme que l'objet a été rendu à la bonne personne. L'objet passe au statut "récupéré".
-14. En tant qu'étudiant, je peux supprimer mon objet avec une raison, seulement si aucune demande n'est validée, ou si l'objet est déjà marqué "récupéré".
-
-## Règle métier automatique
-15. En tant que système, j'envoie un rappel à l'étudiant au bout de 10 jours si l'objet n'est pas réclamé. Au bout de 30 jours, l'objet passe au statut "archivé" et disparaît de la liste publique.
-(Fonctionnalité optionnelle, réalisée à 100% avec l'aide de l'IA, si possible.)
+14. En tant qu'étudiant ayant trouvé l'objet, je confirme que l'objet a été rendu à la bonne personne. L'objet passe au statut "récupéré".
+15. En tant qu'étudiant, je peux supprimer mon objet avec une raison, seulement si aucune demande n'est validée, ou si l'objet est déjà marqué "récupéré".

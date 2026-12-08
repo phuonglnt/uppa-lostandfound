@@ -46,5 +46,3 @@ uppa-lostandfound/
 ├── docker-compose.yml
 └── README.md
 ```
-
----

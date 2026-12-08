@@ -144,7 +144,8 @@ export function verificationMail(link: string): Mail {
       action: { label: 'Activate my account', url: link },
       fallbackUrl: link,
       body: ['This link can only be used once.'],
-      footnote: 'If you did not create an account, you can ignore this message.',
+      footnote:
+        'If you did not create an account, you can ignore this message.',
     }),
   };
 }
@@ -172,6 +173,32 @@ export function claimApprovedMail(
         'Please get in touch within a few days.',
       ],
       footnote: 'The item has been marked as handed over.',
+    }),
+  };
+}
+
+export function foundReportApprovedMail(
+  itemTitle: string,
+  ownerEmail: string,
+): Mail {
+  const safeTitle = escapeHtml(itemTitle);
+  const safeEmail = escapeHtml(ownerEmail);
+
+  return {
+    subject: `Your report that "${itemTitle}" was found has been approved`,
+    text:
+      `Your report that "${itemTitle}" was found has been approved.\n\n` +
+      `Contact the person who reported it lost to arrange its return:\n` +
+      `${ownerEmail}\n\n` +
+      `The item is no longer listed publicly.`,
+    html: layout({
+      title: 'Your found-item report has been approved',
+      intro: `Your report about <strong>${safeTitle}</strong> has been approved. Contact the person who reported it lost to arrange its return.`,
+      action: { label: `Write to ${safeEmail}`, url: `mailto:${ownerEmail}` },
+      body: [
+        `Their address: <strong style="color:${BRAND};">${safeEmail}</strong>`,
+      ],
+      footnote: 'The item has been removed from the public list.',
     }),
   };
 }

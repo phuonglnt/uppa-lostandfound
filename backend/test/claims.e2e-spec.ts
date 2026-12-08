@@ -3,15 +3,8 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { MailStub } from './helpers/mail.stub';
-import {
-  createTestApp,
-  resetDatabase,
-  seedItem,
-} from './helpers/test-app';
-import {
-  registerAndLogin,
-  SignedInStudent,
-} from './helpers/students';
+import { createTestApp, resetDatabase, seedItem } from './helpers/test-app';
+import { registerAndLogin, SignedInStudent } from './helpers/students';
 
 const PROOF =
   'Brown stitching on the left edge, my student card and a blue metro ticket inside.';
@@ -77,6 +70,37 @@ describe('Claims (e2e)', () => {
       expect(row.claimant_id).toBe(bob.id);
     });
 
+    it('lets a student report finding an item declared lost', async () => {
+      const lostItem = await seedItem(dataSource, {
+        ownerId: alice.id,
+        type: 'LOST',
+        title: 'Blue scarf',
+      });
+
+      const response = await request(server)
+        .post('/api/claims')
+        .set('Authorization', `Bearer ${bob.token}`)
+        .send({
+          itemId: lostItem,
+          proofDescription: 'Found near the library entrance this afternoon.',
+        })
+        .expect(201);
+
+      const mine = await request(server)
+        .get('/api/claims/mine')
+        .set('Authorization', `Bearer ${bob.token}`)
+        .expect(200);
+
+      expect(mine.body[0]).toMatchObject({
+        itemId: lostItem,
+        itemTitle: 'Blue scarf',
+        itemType: 'LOST',
+        status: 'PENDING',
+      });
+      expect(mine.body[0]).not.toHaveProperty('ownerEmail');
+      expect(response.body.status).toBe('PENDING');
+    });
+
     it('ignores a claimant supplied in the body', async () => {
       await request(server)
         .post('/api/claims')
@@ -135,7 +159,6 @@ describe('Claims (e2e)', () => {
     });
 
     it.each([
-      ['a lost declaration', { type: 'LOST' as const }],
       ['an item still awaiting review', { status: 'PENDING' }],
       ['an item sent back for correction', { status: 'TO_CORRECT' }],
       ['an item already handed over', { status: 'CLAIMED' }],

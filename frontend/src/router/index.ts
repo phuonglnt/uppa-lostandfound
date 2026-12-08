@@ -79,7 +79,19 @@ const router = createRouter({
       meta: { requiresAdmin: true },
     },
 
-    // --- Items (the other half of the project adds its routes here) ----
+    // --- Items ---------------------------------------------------------
+    {
+      path: '/declare',
+      name: 'declare',
+      component: () => import('../views/DeclareItemView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/my-items',
+      name: 'my-items',
+      component: () => import('../views/MyItemsView.vue'),
+      meta: { requiresAuth: true },
+    },
 
     {
       path: '/about',

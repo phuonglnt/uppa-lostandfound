@@ -36,15 +36,14 @@ export interface ItemClaims {
   item: {
     id: number
     title: string
+    type: 'LOST' | 'FOUND'
     status: ItemStatus
     privateNote: string | null
   }
   claims: AdminClaim[]
 }
 
-export async function fetchModerationQueue(
-  status: ItemStatus,
-): Promise<ModerationItem[]> {
+export async function fetchModerationQueue(status: ItemStatus): Promise<ModerationItem[]> {
   const { data } = await api.get<ModerationItem[]>('/admin/items', {
     params: { status },
   })
@@ -57,10 +56,7 @@ export async function validateItem(itemId: number) {
 }
 
 export async function requestCorrection(itemId: number, reason: string) {
-  const { data } = await api.patch(
-    `/admin/items/${itemId}/request-correction`,
-    { reason },
-  )
+  const { data } = await api.patch(`/admin/items/${itemId}/request-correction`, { reason })
   return data
 }
 
@@ -104,8 +100,20 @@ export interface AdminUser {
   itemsTotal: number
 }
 
+export interface UserWarning {
+  id: number
+  reason: string
+  adminEmail: string
+  createdAt: string
+}
+
 export async function fetchUsers(): Promise<AdminUser[]> {
   const { data } = await api.get<AdminUser[]>('/admin/users')
+  return data
+}
+
+export async function fetchUserWarnings(userId: number): Promise<UserWarning[]> {
+  const { data } = await api.get<UserWarning[]>(`/admin/users/${userId}/warnings`)
   return data
 }
 

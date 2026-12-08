@@ -41,6 +41,10 @@ services:
       - "3000:3000"
     volumes:
       - ./backend/src:/app/src
+      # Uploaded pictures survive a rebuild: without this, every image
+      # disappears the moment the container is recreated while the rows that
+      # point at them stay behind.
+      - uploads_data:/app/uploads
     command: npm run start:dev
     environment:
       DB_HOST: mysql
@@ -50,7 +54,7 @@ services:
       DB_NAME: lostandfound
       SMTP_HOST: mail
       SMTP_PORT: 1025
-      PUBLIC_URL: http://localhost:5173
+      PUBLIC_URL: http://localhost:8080
       # Development value only. In production this must come from a secret
       # store (GitLab CI variable, Docker secret, vault) and never from git.
       JWT_SECRET: dev_only_secret_do_not_use_in_production
@@ -93,3 +97,4 @@ services:
 
 volumes:
   mysql_data:
+  uploads_data:

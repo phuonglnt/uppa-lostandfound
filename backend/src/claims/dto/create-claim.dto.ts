@@ -8,22 +8,24 @@ import {
 } from 'class-validator';
 
 export class CreateClaimDto {
-  // Which found item is being claimed. There is deliberately no claimantId
-  // here: it comes from the verified token, so nobody can file a claim in
-  // somebody else's name.
+  // The found item being claimed, or the lost item a student says they found.
+  // There is deliberately no claimantId here: it comes from the verified
+  // token, so nobody can submit a request in somebody else's name.
   @IsInt({ message: 'itemId must be an integer.' })
   @IsPositive({ message: 'itemId must be a positive integer.' })
   itemId: number;
 
-  // A minimum length is a real business rule, not red tape: the admin decides
-  // between competing claims on this text alone, and "it is mine" decides
-  // nothing. The maximum keeps a single request from filling the column.
+  // For a found item, this explains why it belongs to the student. For a lost
+  // item, it describes where and when the student found it. The admin needs
+  // enough detail to decide whether to share the owner's contact.
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(20, {
     message:
-      'Describe your proof in at least 20 characters (serial number, marks, contents).',
+      'Provide at least 20 characters describing your proof or where you found the item.',
   })
-  @MaxLength(2000, { message: 'Proof description is limited to 2000 characters.' })
+  @MaxLength(2000, {
+    message: 'Proof description is limited to 2000 characters.',
+  })
   proofDescription: string;
 }

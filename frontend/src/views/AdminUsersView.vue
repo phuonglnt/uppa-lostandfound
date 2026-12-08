@@ -2,7 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
-import { fetchUsers, warnUser, type AdminUser } from '@/api/admin'
+import {
+  fetchUsers,
+  fetchUserWarnings,
+  warnUser,
+  type AdminUser,
+  type UserWarning,
+} from '@/api/admin'
 
 const { t, locale } = useI18n()
 
@@ -16,6 +22,9 @@ const busy = ref<Record<number, boolean>>({})
 const sent = ref<Record<number, boolean>>({})
 const userErrors = ref<Record<number, string>>({})
 const openId = ref<number | null>(null)
+const warningHistory = ref<Record<number, UserWarning[]>>({})
+const historyLoading = ref<Record<number, boolean>>({})
+const historyErrors = ref<Record<number, string>>({})
 
 const MINIMUM = 20
 
@@ -23,7 +32,7 @@ onMounted(async () => {
   try {
     users.value = await fetchUsers()
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load the accounts.')
+    error.value = errorMessage(caught, t('users.loadError'))
   } finally {
     loading.value = false
   }
@@ -51,13 +60,34 @@ async function send(user: AdminUser) {
   try {
     await warnUser(user.id, reason)
     sent.value[user.id] = true
-    openId.value = null
     delete reasons.value[user.id]
+    await loadWarningHistory(user.id)
   } catch (caught) {
     userErrors.value[user.id] = errorMessage(caught)
   } finally {
     busy.value[user.id] = false
   }
+}
+
+async function loadWarningHistory(userId: number) {
+  historyErrors.value[userId] = ''
+  historyLoading.value[userId] = true
+  try {
+    warningHistory.value[userId] = await fetchUserWarnings(userId)
+  } catch (caught) {
+    historyErrors.value[userId] = errorMessage(caught)
+  } finally {
+    historyLoading.value[userId] = false
+  }
+}
+
+async function toggleWarnings(user: AdminUser) {
+  if (openId.value === user.id) {
+    openId.value = null
+    return
+  }
+  openId.value = user.id
+  await loadWarningHistory(user.id)
 }
 
 const formatDate = (v: string) =>
@@ -70,7 +100,9 @@ const formatDate = (v: string) =>
 
 <template>
   <section>
-    <p><RouterLink to="/admin">← {{ t('users.back') }}</RouterLink></p>
+    <p>
+      <RouterLink to="/admin">← {{ t('users.back') }}</RouterLink>
+    </p>
     <h1>{{ t('users.title') }}</h1>
     <p class="page-intro">{{ t('users.intro') }}</p>
 
@@ -98,7 +130,9 @@ const formatDate = (v: string) =>
             <tr class="row-main">
               <td class="cell-title">
                 {{ user.email }}
-                <span v-if="user.role === 'ADMIN'" class="badge badge-neutral">Admin</span>
+                <span v-if="user.role === 'ADMIN'" class="badge badge-neutral">
+                  {{ t('users.adminRole') }}
+                </span>
                 <span v-if="!user.isVerified" class="badge badge-pending">
                   {{ t('users.notActivated') }}
                 </span>
@@ -123,7 +157,7 @@ const formatDate = (v: string) =>
                   type="button"
                   class="secondary"
                   :aria-expanded="openId === user.id"
-                  @click="openId = openId === user.id ? null : user.id"
+                  @click="toggleWarnings(user)"
                 >
                   {{ openId === user.id ? t('admin.close') : t('users.warn') }}
                 </button>
@@ -143,6 +177,25 @@ const formatDate = (v: string) =>
                 <p v-if="userErrors[user.id]" class="notice notice-error">
                   {{ userErrors[user.id] }}
                 </p>
+                <h2>{{ t('users.warningHistory') }}</h2>
+                <p v-if="historyLoading[user.id]" class="loading" role="status">
+                  {{ t('users.historyLoading') }}
+                </p>
+                <p v-else-if="historyErrors[user.id]" class="notice notice-error">
+                  {{ historyErrors[user.id] }}
+                </p>
+                <p v-else-if="warningHistory[user.id]?.length === 0" class="empty">
+                  {{ t('users.noWarnings') }}
+                </p>
+                <ul v-else class="warning-history">
+                  <li v-for="warning in warningHistory[user.id]" :key="warning.id">
+                    <p>{{ warning.reason }}</p>
+                    <p class="card-meta">
+                      {{ formatDate(warning.createdAt) }} ·
+                      {{ t('users.warnedBy', { email: warning.adminEmail }) }}
+                    </p>
+                  </li>
+                </ul>
                 <label class="field">
                   <span>{{ t('users.warnLabel') }}</span>
                   <textarea

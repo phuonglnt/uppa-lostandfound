@@ -201,8 +201,7 @@ const formatDate = (value: string) =>
                       type="button"
                       class="secondary"
                       :disabled="
-                        busy[item.id] ||
-                        (reasons[item.id] ?? '').trim().length < MINIMUM_REASON
+                        busy[item.id] || (reasons[item.id] ?? '').trim().length < MINIMUM_REASON
                       "
                       @click="sendBack(item)"
                     >
@@ -212,7 +211,11 @@ const formatDate = (value: string) =>
                 </template>
 
                 <RouterLink v-else :to="`/admin/items/${item.id}/claims`">
-                  <button type="button">{{ t('admin.reviewClaims') }}</button>
+                  <button type="button">
+                    {{
+                      t(item.type === 'LOST' ? 'admin.reviewFoundReports' : 'admin.reviewClaims')
+                    }}
+                  </button>
                 </RouterLink>
               </td>
             </tr>

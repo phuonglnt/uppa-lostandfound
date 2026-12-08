@@ -11,11 +11,7 @@ import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
 } from './helpers/test-app';
-import {
-  login,
-  registerAndLogin,
-  SignedInStudent,
-} from './helpers/students';
+import { login, registerAndLogin, SignedInStudent } from './helpers/students';
 
 const PRIVATE_NOTE = 'FINDER-ONLY-9c41ab: a blue metro ticket is inside';
 const GOOD_PROOF =
@@ -188,7 +184,7 @@ describe('Admin (e2e)', () => {
       ).expect(400);
     });
 
-    it.each([['VALIDATED'], ['CLAIMED'], ['ARCHIVED']])(
+    it.each([['VALIDATED'], ['CLAIMED']])(
       'refuses to moderate an item that is %s',
       async (status) => {
         const item = await seedItem(dataSource, {
@@ -257,6 +253,48 @@ describe('Admin (e2e)', () => {
           .patch(`/api/admin/claims/${claim}/request-info`)
           .send({ question: 'details?' }),
       ).expect(400);
+    });
+  });
+
+  describe('lost-item finding reports', () => {
+    it('shares the lost declarer contact only after admin approval', async () => {
+      const lostItem = await seedItem(dataSource, {
+        ownerId: alice.id,
+        type: 'LOST',
+        title: 'Blue scarf',
+      });
+      const reportId = await fileClaim(
+        bob,
+        lostItem,
+        'Found near the library entrance this afternoon.',
+      );
+
+      const bobsRequests = await request(server)
+        .get('/api/claims/mine')
+        .set('Authorization', `Bearer ${bob.token}`)
+        .expect(200);
+      expect(bobsRequests.body[0]).not.toHaveProperty('ownerEmail');
+      expect(mail.foundReportApprovals).toHaveLength(0);
+
+      const review = await asAdmin(
+        request(server).get(`/api/admin/items/${lostItem}/claims`),
+      ).expect(200);
+      expect(review.body.item.type).toBe('LOST');
+      expect(review.body.claims[0].claimantEmail).toBe('bob@univ-pau.fr');
+
+      await asAdmin(
+        request(server).patch(`/api/admin/claims/${reportId}/approve`),
+      ).expect(200);
+
+      expect(await itemStatus(lostItem)).toBe('CLAIMED');
+      expect(mail.foundReportApprovals).toEqual([
+        {
+          reporterEmail: 'bob@univ-pau.fr',
+          itemTitle: 'Blue scarf',
+          ownerEmail: 'alice@univ-pau.fr',
+        },
+      ]);
+      expect(mail.approvals).toHaveLength(0);
     });
   });
 
@@ -391,6 +429,31 @@ describe('Admin (e2e)', () => {
       await asAdmin(
         request(server).patch('/api/admin/claims/999999/approve'),
       ).expect(404);
+    });
+  });
+
+  describe('account warnings', () => {
+    it('sends and records a warning in the account history', async () => {
+      const reason = 'Several claims did not match the objects described.';
+
+      await asAdmin(
+        request(server)
+          .post(`/api/admin/users/${bob.id}/warn`)
+          .send({ reason }),
+      ).expect(200);
+
+      expect(mail.warnings).toEqual([{ email: 'bob@univ-pau.fr', reason }]);
+
+      const history = await asAdmin(
+        request(server).get(`/api/admin/users/${bob.id}/warnings`),
+      ).expect(200);
+
+      expect(history.body).toHaveLength(1);
+      expect(history.body[0]).toMatchObject({
+        reason,
+        adminEmail: ADMIN_EMAIL,
+      });
+      expect(history.body[0].createdAt).toBeTruthy();
     });
   });
 

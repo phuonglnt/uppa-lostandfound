@@ -4,20 +4,10 @@
 
 export type UserRole = 'STUDENT' | 'ADMIN'
 
-export type ClaimStatus =
-  | 'PENDING'
-  | 'INFO_REQUESTED'
-  | 'APPROVED'
-  | 'REJECTED'
+export type ClaimStatus = 'PENDING' | 'INFO_REQUESTED' | 'APPROVED' | 'REJECTED'
 
 export type ItemStatus =
-  | 'PENDING'
-  | 'VALIDATED'
-  | 'TO_CORRECT'
-  | 'CLAIMED'
-  | 'RECOVERED'
-  | 'ARCHIVED'
-  | 'DELETED'
+  'PENDING' | 'VALIDATED' | 'TO_CORRECT' | 'CLAIMED' | 'RECOVERED' | 'DELETED'
 
 export interface AuthUser {
   id: number
@@ -41,6 +31,7 @@ export interface MyClaim {
   itemId: number
   itemTitle: string
   itemCategory: string
+  itemType: 'LOST' | 'FOUND'
   status: ClaimStatus
   proofDescription: string
   adminQuestion: string | null
@@ -53,6 +44,11 @@ export interface MyClaim {
 // An item as the student browses it. Served by the other half of the project;
 // locally it comes from the stand-in in local-dev/. Note what is absent:
 // privateNote never reaches a student.
+export interface ItemPhoto {
+  url: string
+  label: string | null
+}
+
 export interface Item {
   id: number
   title: string
@@ -63,4 +59,18 @@ export interface Item {
   itemDate: string
   status: ItemStatus
   createdAt: string
+  photos: ItemPhoto[]
+}
+
+export interface ItemPage {
+  items: Item[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+// The declarer's own view includes review feedback, their private note and reminder status.
+export interface MyItem extends Item {
+  adminFeedback: string | null
+  privateNote: string | null
 }

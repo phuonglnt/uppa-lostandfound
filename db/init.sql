@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Bảng Items (Declaring, Validation, Closure, Auto-rules)
+-- 2. Bảng Items (Declaring, Validation, Closure)
 CREATE TABLE IF NOT EXISTS items (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
@@ -22,10 +22,9 @@ CREATE TABLE IF NOT EXISTS items (
     location VARCHAR(255) NULL,
     item_date DATE NOT NULL,
     private_note TEXT NULL, -- Chỉ Admin xem được (dành cho đồ FOUND)
-    status ENUM('PENDING', 'VALIDATED', 'TO_CORRECT', 'CLAIMED', 'RECOVERED', 'ARCHIVED', 'DELETED') DEFAULT 'PENDING',
+    status ENUM('PENDING', 'VALIDATED', 'TO_CORRECT', 'CLAIMED', 'RECOVERED', 'DELETED') DEFAULT 'PENDING',
     admin_feedback TEXT NULL, -- Lý do Admin yêu cầu chỉnh sửa (TO_CORRECT)
     delete_reason TEXT NULL, -- Lý do sinh viên xóa bài
-    reminder_sent BOOLEAN DEFAULT FALSE, -- Đánh dấu đã gửi mail nhắc sau 10 ngày
     user_id INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -55,6 +54,18 @@ CREATE TABLE IF NOT EXISTS claims (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE,
     FOREIGN KEY (claimant_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- 5. Admin warning history
+CREATE TABLE IF NOT EXISTS user_warnings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    admin_id INT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user_warnings_user_created (user_id, created_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
 -- Seed the default Admin account (email: admin@univ-pau.fr / password: admin_password)

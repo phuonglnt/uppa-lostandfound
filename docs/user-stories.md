@@ -23,12 +23,9 @@
 10. As an administrator, if several students claim the same item, I can ask for a more precise description (characteristics, place of loss) to identify the real owner.
 11. As an administrator, I can validate a claim request. In this case, the system sends the email of the student who found the item to the student claiming it. The item no longer appears in the public list.
 12. As an administrator, I can refuse a claim request if the description given by the student does not match the real characteristics of the item, or if the student does not respond to the request for additional information.
+13. As a student who finds an item listed as lost, I can report where and when I found it. After an administrator approves the report, the system emails the lost item's owner's contact details to me, and the item no longer appears in the public list.
 
 ## Closure
-13. As the student who found the item, I confirm that the item has been returned to the right person. The item's status changes to "recovered".
-14. As a student, I can delete my item with a reason, only if no request has been validated, or if the item is already marked "recovered".
-
-## Automatic business rule
-15. As the system, I send a reminder to the student after 10 days if the item has not been claimed. After 30 days, the item's status changes to "archived" and disappears from the public list.
-(Optional feature, achieved 100% with AI's help, if possible.)
+14. As the student who found the item, I confirm that the item has been returned to the right person. The item's status changes to "recovered".
+15. As a student, I can delete my item with a reason, only if no request has been validated, or if the item is already marked "recovered".
 

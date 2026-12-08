@@ -361,6 +361,21 @@ table.data tr.row-detail > td {
   padding: 0.9rem 0.7rem 1.1rem;
 }
 
+.warning-history {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.warning-history li + li {
+  border-top: 1px solid var(--color-border);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.warning-history p {
+  margin: 0 0 0.25rem;
+}
+
 table.data td.cell-title {
   font-weight: 600;
   color: var(--color-heading);

@@ -7,15 +7,13 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Claim, ClaimStatus } from '../entities/claim.entity';
+import { UserWarning } from '../entities/user-warning.entity';
 import { MailService } from '../mail/mail.service';
 import { RejectClaimDto } from './dto/reject-claim.dto';
 import { RequestCorrectionDto } from './dto/request-correction.dto';
 import { RequestInfoDto } from './dto/request-info.dto';
 import { WarnUserDto } from './dto/warn-user.dto';
-import {
-  ItemStatus,
-  MODERATABLE_STATUSES,
-} from './item-status';
+import { ItemStatus, MODERATABLE_STATUSES } from './item-status';
 
 // The item columns moderation needs. private_note is included because this is
 // the admin side: it is the note the finder wrote for cross-checking claims,
@@ -64,12 +62,20 @@ interface AdminUserRow {
   items_total: string;
 }
 
-// Everything approving a claim needs in one row: who to write to, whose
-// address to hand over, and whether the item is still awardable.
+interface AdminWarningRow {
+  id: number;
+  reason: string;
+  admin_email: string;
+  created_at: Date;
+}
+
+// Everything approving a request needs in one row: the item owner, the
+// requester and whether the item is still available.
 interface ApprovalContactRow {
   title: string;
+  item_type: 'LOST' | 'FOUND';
   item_status: ItemStatus;
-  finder_email: string;
+  owner_email: string;
   claimant_email: string;
 }
 
@@ -82,6 +88,8 @@ export class AdminService {
     private readonly dataSource: DataSource,
     @InjectRepository(Claim)
     private readonly claims: Repository<Claim>,
+    @InjectRepository(UserWarning)
+    private readonly warnings: Repository<UserWarning>,
     private readonly mail: MailService,
   ) {}
 
@@ -143,7 +151,9 @@ export class AdminService {
       [dto.reason, itemId],
     );
 
-    this.logger.log(`Item ${itemId} sent back for correction (was ${item.status})`);
+    this.logger.log(
+      `Item ${itemId} sent back for correction (was ${item.status})`,
+    );
 
     return {
       id: itemId,
@@ -154,8 +164,11 @@ export class AdminService {
 
   async findItemClaims(itemId: number) {
     const itemRows = await this.dataSource.query<
-      Pick<ModerationItemRow, 'id' | 'title' | 'private_note' | 'status'>[]
-    >('SELECT id, title, private_note, status FROM items WHERE id = ?', [
+      Pick<
+        ModerationItemRow,
+        'id' | 'title' | 'private_note' | 'status' | 'type'
+      >[]
+    >('SELECT id, title, private_note, status, type FROM items WHERE id = ?', [
       itemId,
     ]);
     const item = itemRows.at(0);
@@ -164,9 +177,8 @@ export class AdminService {
       throw new NotFoundException('No such item.');
     }
 
-    // The claimant's email is joined in because the admin has to be able to
-    // talk to a real person, and because two claims from the same address are
-    // a signal in themselves.
+    // The requester's email lets the admin follow up with a real person and
+    // distinguish multiple claims or finding reports.
     const claimRows = await this.dataSource.query<AdminClaimRow[]>(
       `SELECT c.id, c.status, c.proof_description, c.admin_question,
               c.claimant_reply, c.rejection_reason, c.created_at,
@@ -185,6 +197,7 @@ export class AdminService {
       item: {
         id: item.id,
         title: item.title,
+        type: item.type,
         status: item.status,
         privateNote: item.private_note,
       },
@@ -267,7 +280,7 @@ export class AdminService {
     }));
   }
 
-  async warnUser(userId: number, dto: WarnUserDto) {
+  async warnUser(userId: number, adminId: number, dto: WarnUserDto) {
     const rows = await this.dataSource.query<
       { id: number; email: string; role: string }[]
     >('SELECT id, email, role FROM users WHERE id = ?', [userId]);
@@ -287,10 +300,31 @@ export class AdminService {
     // not go out, nothing has happened, so the failure is reported rather
     // than swallowed.
     await this.mail.sendWarning(user.email, dto.reason);
+    await this.warnings.save(
+      this.warnings.create({ userId, adminId, reason: dto.reason }),
+    );
 
     this.logger.warn(`User ${user.email} warned: ${dto.reason}`);
 
     return { id: user.id, email: user.email, warned: true };
+  }
+
+  async findUserWarnings(userId: number) {
+    const rows = await this.dataSource.query<AdminWarningRow[]>(
+      `SELECT w.id, w.reason, w.created_at, admin.email AS admin_email
+         FROM user_warnings w
+         JOIN users admin ON admin.id = w.admin_id
+        WHERE w.user_id = ?
+        ORDER BY w.created_at DESC, w.id DESC`,
+      [userId],
+    );
+
+    return rows.map((row) => ({
+      id: row.id,
+      reason: row.reason,
+      adminEmail: row.admin_email,
+      createdAt: row.created_at,
+    }));
   }
 
   async approveClaim(claimId: number) {
@@ -308,12 +342,12 @@ export class AdminService {
     }
 
     const contactRows = await this.dataSource.query<ApprovalContactRow[]>(
-      `SELECT i.title, i.status AS item_status,
-              finder.email AS finder_email,
+      `SELECT i.title, i.type AS item_type, i.status AS item_status,
+              owner.email AS owner_email,
               claimant.email AS claimant_email
          FROM claims c
          JOIN items i         ON i.id = c.item_id
-         JOIN users finder    ON finder.id = i.user_id
+         JOIN users owner     ON owner.id = i.user_id
          JOIN users claimant  ON claimant.id = c.claimant_id
         WHERE c.id = ?`,
       [claimId],
@@ -341,10 +375,9 @@ export class AdminService {
         rejectionReason: null,
       });
 
-      await manager.query(
-        `UPDATE items SET status = 'CLAIMED' WHERE id = ?`,
-        [claim.itemId],
-      );
+      await manager.query(`UPDATE items SET status = 'CLAIMED' WHERE id = ?`, [
+        claim.itemId,
+      ]);
 
       // Everyone else competing for the same object is turned down in the same
       // breath, so nobody is left waiting on a claim that can never succeed.
@@ -366,11 +399,19 @@ export class AdminService {
     // it is logged and the response still reports success (same reasoning as
     // in AuthService.register).
     try {
-      await this.mail.sendClaimApproved(
-        contact.claimant_email,
-        contact.title,
-        contact.finder_email,
-      );
+      if (contact.item_type === 'LOST') {
+        await this.mail.sendFoundReportApproved(
+          contact.claimant_email,
+          contact.title,
+          contact.owner_email,
+        );
+      } else {
+        await this.mail.sendClaimApproved(
+          contact.claimant_email,
+          contact.title,
+          contact.owner_email,
+        );
+      }
     } catch (error) {
       this.logger.error(
         `Could not email the approval to ${contact.claimant_email}`,
@@ -384,7 +425,7 @@ export class AdminService {
       itemId: claim.itemId,
       itemStatus: 'CLAIMED' as ItemStatus,
       claimantEmail: contact.claimant_email,
-      finderEmail: contact.finder_email,
+      finderEmail: contact.owner_email,
     };
   }
 

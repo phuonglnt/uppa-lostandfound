@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
+const { t } = useI18n()
 
 type State = 'working' | 'done' | 'failed'
 
@@ -19,12 +21,13 @@ onMounted(async () => {
 
   if (typeof token !== 'string' || token.length === 0) {
     state.value = 'failed'
-    message.value = 'This link is missing its activation token.'
+    message.value = t('verify.missingToken')
     return
   }
 
   try {
-    message.value = await auth.verify(token)
+    await auth.verify(token)
+    message.value = t('verify.success')
     state.value = 'done'
   } catch (caught) {
     state.value = 'failed'
@@ -37,29 +40,30 @@ onMounted(async () => {
 
 <template>
   <div class="card card-narrow">
-    <h1>Activating your account</h1>
+    <h1>{{ t('verify.title') }}</h1>
 
     <p v-if="state === 'working'" class="notice notice-info">
-      Checking your activation link…
+      {{ t('verify.checking') }}
     </p>
 
     <template v-else-if="state === 'done'">
       <p class="notice notice-success">{{ message }}</p>
       <RouterLink to="/login">
-        <button type="button">Sign in</button>
+        <button type="button">{{ t('verify.signIn') }}</button>
       </RouterLink>
     </template>
 
     <template v-else>
       <p class="notice notice-error">{{ message }}</p>
       <p class="page-intro">
-        An activation link works only once. If you have already used it, sign
-        in; otherwise register again to receive a new one.
+        {{ t('verify.usedLink') }}
       </p>
       <div class="button-row">
-        <RouterLink to="/login"><button type="button">Sign in</button></RouterLink>
+        <RouterLink to="/login">
+          <button type="button">{{ t('verify.signIn') }}</button>
+        </RouterLink>
         <RouterLink to="/register">
-          <button type="button" class="secondary">Register again</button>
+          <button type="button" class="secondary">{{ t('verify.registerAgain') }}</button>
         </RouterLink>
       </div>
     </template>

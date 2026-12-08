@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
 import { createClaim } from '@/api/claims'
 import { fetchItem } from '@/api/items'
@@ -8,6 +9,7 @@ import type { Item } from '@/api/types'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const itemId = Number(route.params.id)
 
@@ -24,7 +26,7 @@ onMounted(async () => {
   try {
     item.value = await fetchItem(itemId)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load that item.')
+    error.value = errorMessage(caught, t('claim.loadError'))
   } finally {
     loading.value = false
   }
@@ -48,12 +50,23 @@ async function submit() {
 
 <template>
   <section>
-    <p><RouterLink to="/">← All found items</RouterLink></p>
+    <p>
+      <RouterLink to="/">{{ t('claim.allItems') }}</RouterLink>
+    </p>
 
-    <p v-if="loading" class="loading" role="status">Loading…</p>
+    <p v-if="loading" class="loading" role="status">{{ t('claim.loading') }}</p>
 
     <template v-else-if="item">
-      <h1>Claim “{{ item.title }}”</h1>
+      <h1>
+        {{
+          t(item.type === 'LOST' ? 'claim.reportFoundTitle' : 'claim.title', {
+            title: item.title,
+          })
+        }}
+      </h1>
+      <p v-if="item.type === 'LOST'" class="page-intro">
+        {{ t('claim.reportFoundIntro') }}
+      </p>
       <p class="page-intro">
         {{ item.category }}<template v-if="item.location"> · {{ item.location }}</template>
       </p>
@@ -63,30 +76,37 @@ async function submit() {
 
         <form @submit.prevent="submit">
           <label class="field">
-            <span>What proves this is yours?</span>
+            <span>
+              {{ t(item.type === 'LOST' ? 'claim.foundDetailsLabel' : 'claim.proofLabel') }}
+            </span>
             <textarea
               v-model="proof"
               required
               :minlength="MINIMUM"
               maxlength="2000"
-              placeholder="A serial number, a scratch, what was inside, anything only the owner would know."
+              :placeholder="
+                t(item.type === 'LOST' ? 'claim.foundDetailsPlaceholder' : 'claim.proofPlaceholder')
+              "
             ></textarea>
             <!-- The counter exists because the minimum is a real rule the
                  server enforces, and being told after submitting is worse
                  than being told while typing. -->
             <span class="hint">
               <template v-if="remaining > 0">
-                {{ remaining }} more character{{ remaining === 1 ? '' : 's' }} needed
+                {{ t('claim.charactersNeeded', remaining) }}
               </template>
               <template v-else>
-                Several people may claim the same object. Detail is what
-                decides between them.
+                {{ t(item.type === 'LOST' ? 'claim.foundDetailsHint' : 'claim.decisionHint') }}
               </template>
             </span>
           </label>
 
           <button type="submit" :disabled="submitting || remaining > 0">
-            {{ submitting ? 'Sending…' : 'Send my claim' }}
+            {{
+              submitting
+                ? t('claim.sending')
+                : t(item.type === 'LOST' ? 'claim.reportFoundSubmit' : 'claim.submit')
+            }}
           </button>
         </form>
       </div>

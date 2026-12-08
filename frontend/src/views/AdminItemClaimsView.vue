@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
 import {
   approveClaim,
@@ -13,6 +14,7 @@ import {
 import StatusBadge from '@/components/StatusBadge.vue'
 
 const route = useRoute()
+const { t } = useI18n()
 const itemId = Number(route.params.id)
 
 const data = ref<ItemClaims | null>(null)
@@ -82,35 +84,51 @@ const formatDate = (value: string) =>
       <p v-if="data.item.privateNote" class="notice notice-info">
         <strong>Private note from the finder:</strong> {{ data.item.privateNote }}
       </p>
+      <p v-else-if="data.item.type === 'LOST'" class="notice notice-info">
+        {{ t('admin.noPrivateNoteForLost') }}
+      </p>
       <p v-else class="notice notice-info">
-        No private note was left, so the proofs cannot be cross-checked
-        against one.
+        No private note was left, so the proofs cannot be cross-checked against one.
       </p>
 
       <p v-if="data.item.status === 'CLAIMED'" class="notice notice-success">
-        This object has been awarded. Its contact details were emailed to the
-        claimant.
+        {{
+          data.item.type === 'LOST'
+            ? t('admin.foundReportApproved')
+            : 'This object has been awarded. Its contact details were emailed to the claimant.'
+        }}
       </p>
 
       <h2 style="margin-top: 1.5rem">
-        {{ data.claims.length }} claim{{ data.claims.length === 1 ? '' : 's' }}
+        <template v-if="data.item.type === 'LOST'">
+          {{ t('admin.foundReports') }} ({{ data.claims.length }})
+        </template>
+        <template v-else>
+          {{ data.claims.length }} claim{{ data.claims.length === 1 ? '' : 's' }}
+        </template>
       </h2>
-      <p v-if="data.claims.length === 0" class="empty">Nobody has claimed it.</p>
+      <p v-if="data.claims.length === 0" class="empty">
+        {{ data.item.type === 'LOST' ? t('admin.noFoundReports') : 'Nobody has claimed it.' }}
+      </p>
 
       <article v-for="claim in data.claims" :key="claim.id" class="card">
         <div class="card-header">
           <h2>{{ claim.claimantEmail }}</h2>
           <StatusBadge :status="claim.status" />
         </div>
-        <p class="card-meta">Claimed {{ formatDate(claim.createdAt) }}</p>
+        <p class="card-meta">
+          {{ data.item.type === 'LOST' ? t('admin.foundReportDate') : 'Claimed' }}
+          {{ formatDate(claim.createdAt) }}
+        </p>
 
-        <p><strong>Proof:</strong> {{ claim.proofDescription }}</p>
-        <p v-if="claim.adminQuestion">
-          <strong>You asked:</strong> {{ claim.adminQuestion }}
+        <p>
+          <strong>
+            {{ data.item.type === 'LOST' ? t('admin.foundReportDetails') : 'Proof:' }}
+          </strong>
+          {{ claim.proofDescription }}
         </p>
-        <p v-if="claim.claimantReply">
-          <strong>They answered:</strong> {{ claim.claimantReply }}
-        </p>
+        <p v-if="claim.adminQuestion"><strong>You asked:</strong> {{ claim.adminQuestion }}</p>
+        <p v-if="claim.claimantReply"><strong>They answered:</strong> {{ claim.claimantReply }}</p>
         <p v-if="claim.rejectionReason" class="card-meta">
           Turned down: {{ claim.rejectionReason }}
         </p>
@@ -148,15 +166,14 @@ const formatDate = (value: string) =>
               :disabled="busy[claim.id]"
               @click="run(claim, () => approveClaim(claim.id))"
             >
-              Approve and hand over
+              {{
+                data.item.type === 'LOST' ? t('admin.shareOwnerContact') : 'Approve and hand over'
+              }}
             </button>
             <button
               type="button"
               class="secondary"
-              :disabled="
-                busy[claim.id] ||
-                (questions[claim.id] ?? '').trim().length < MINIMUM
-              "
+              :disabled="busy[claim.id] || (questions[claim.id] ?? '').trim().length < MINIMUM"
               @click="run(claim, () => requestInfo(claim.id, questions[claim.id] ?? ''))"
             >
               Ask for detail
@@ -164,10 +181,7 @@ const formatDate = (value: string) =>
             <button
               type="button"
               class="danger"
-              :disabled="
-                busy[claim.id] ||
-                (rejections[claim.id] ?? '').trim().length < MINIMUM
-              "
+              :disabled="busy[claim.id] || (rejections[claim.id] ?? '').trim().length < MINIMUM"
               @click="run(claim, () => rejectClaim(claim.id, rejections[claim.id] ?? ''))"
             >
               Reject

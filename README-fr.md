@@ -48,4 +48,10 @@ uppa-lostandfound/
 └── README.md
 ```
 
+### Mise à jour d'une base existante
+
+Une nouvelle base reçoit la table d'historique des avertissements via
+`db/init.sql`. Pour une base existante, appliquer une fois
+`db/migrations/001_user_warning_history.sql` avant de démarrer le backend mis à jour.
+
 ---

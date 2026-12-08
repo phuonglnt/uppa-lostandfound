@@ -34,6 +34,7 @@ interface MyClaimRow {
   rejection_reason: string | null;
   created_at: Date;
   updated_at: Date;
+  item_type: 'LOST' | 'FOUND';
   item_title: string;
   item_category: string;
 }
@@ -63,36 +64,29 @@ export class ClaimsService {
       throw new NotFoundException('No such item.');
     }
 
-    // Claiming means "this found object is mine". A LOST declaration is
-    // someone looking for their own property, so there is nothing to claim.
-    if (item.type !== 'FOUND') {
-      throw new BadRequestException('Only a found item can be claimed.');
-    }
-
-    // PENDING means an admin has not reviewed the declaration yet, and
-    // CLAIMED / RECOVERED / ARCHIVED mean the story is over. Only a validated
-    // item is open for claims (US 5 validates, US 3 claims).
+    // PENDING means an admin has not reviewed the declaration yet. A
+    // validated found item accepts ownership claims; a validated lost item
+    // accepts reports from people who found it.
     if (item.status !== 'VALIDATED') {
       throw new BadRequestException(
-        'This item is not open for claims at the moment.',
+        'This item is not open for claims or finding reports at the moment.',
       );
     }
 
     if (item.user_id === claimantId) {
       throw new BadRequestException(
-        'You cannot claim an item you declared yourself.',
+        'You cannot submit a request on an item you declared yourself.',
       );
     }
 
-    // One claim per person per item. Without this, a student could bury the
-    // admin under duplicates and make the comparison in US 6 unreadable.
-    // Extra detail belongs in claimantReply (US 4), not in a second claim.
+    // One request per person per item. Extra detail belongs in claimantReply,
+    // not in a duplicate claim or finding report.
     const existing = await this.claims.findOne({
       where: { itemId: dto.itemId, claimantId },
     });
     if (existing) {
       throw new ConflictException(
-        'You have already submitted a claim for this item.',
+        'You have already submitted a request for this item.',
       );
     }
 
@@ -105,10 +99,12 @@ export class ClaimsService {
       }),
     );
 
-    this.logger.log(`Claim ${claim.id} filed on item ${claim.itemId}`);
+    this.logger.log(
+      `${item.type === 'LOST' ? 'Finding report' : 'Claim'} ${claim.id} filed on item ${claim.itemId}`,
+    );
 
-    // The item owner's identity is never returned: the two parties only learn
-    // about each other once the admin approves the claim (US 8).
+    // The item owner's identity is never returned here. It is shared only
+    // after an administrator approves the claim or finding report.
     return {
       id: claim.id,
       itemId: claim.itemId,
@@ -127,6 +123,7 @@ export class ClaimsService {
       `SELECT c.id, c.item_id, c.status, c.proof_description,
               c.admin_question, c.claimant_reply, c.rejection_reason,
               c.created_at, c.updated_at,
+              i.type AS item_type,
               i.title AS item_title, i.category AS item_category
          FROM claims c
          JOIN items i ON i.id = c.item_id
@@ -142,6 +139,7 @@ export class ClaimsService {
       itemId: row.item_id,
       itemTitle: row.item_title,
       itemCategory: row.item_category,
+      itemType: row.item_type,
       status: row.status,
       proofDescription: row.proof_description,
       adminQuestion: row.admin_question,

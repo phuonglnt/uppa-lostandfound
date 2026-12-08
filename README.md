@@ -47,4 +47,10 @@ uppa-lostandfound/
 └── README.md
 ```
 
+### Existing database update
+
+New databases get the warning-history table from `db/init.sql`. For an existing
+database, apply `db/migrations/001_user_warning_history.sql` once before
+starting the updated backend.
+
 ---

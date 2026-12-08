@@ -41,7 +41,13 @@ export async function createTestApp(): Promise<TestContext> {
 // still goes children first, to keep the intent readable.
 export async function resetDatabase(dataSource: DataSource): Promise<void> {
   await dataSource.query('SET FOREIGN_KEY_CHECKS = 0');
-  for (const table of ['claims', 'item_photos', 'items', 'users']) {
+  for (const table of [
+    'user_warnings',
+    'claims',
+    'item_photos',
+    'items',
+    'users',
+  ]) {
     await dataSource.query(`TRUNCATE TABLE ${table}`);
   }
   await dataSource.query('SET FOREIGN_KEY_CHECKS = 1');

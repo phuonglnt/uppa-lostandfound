@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { UserRole } from '../entities/user.entity';
@@ -72,8 +73,9 @@ export class AdminController {
   }
 
   // PATCH /api/admin/claims/:id/approve
-  // Closes the item, turns down the competing claims and emails the finder's
-  // address to the winner (US 8). No body: the decision carries no arguments.
+  // Closes the item, turns down competing requests and emails the appropriate
+  // contact to the approved requester. No body: the decision carries no
+  // arguments.
   @Patch('claims/:id/approve')
   approveClaim(@Param('id', ParseIntPipe) id: number) {
     return this.adminService.approveClaim(id);
@@ -87,15 +89,22 @@ export class AdminController {
     return this.adminService.findUsers();
   }
 
+  // GET /api/admin/users/:id/warnings
+  @Get('users/:id/warnings')
+  findUserWarnings(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.findUserWarnings(id);
+  }
+
   // POST /api/admin/users/:id/warn
   // POST, not PATCH: nothing about the account changes, a message is sent.
   @Post('users/:id/warn')
   @HttpCode(HttpStatus.OK)
   warnUser(
     @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('sub') adminId: number,
     @Body() dto: WarnUserDto,
   ) {
-    return this.adminService.warnUser(id, dto);
+    return this.adminService.warnUser(id, adminId, dto);
   }
 
   // PATCH /api/admin/claims/:id/reject

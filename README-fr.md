@@ -47,3 +47,46 @@ uppa-lostandfound/
 ├── docker-compose.yml
 └── README.md
 ```
+
+---
+
+## 🚀 Lancer l'application
+
+Docker et Docker Compose sont nécessaires.
+
+```bash
+docker compose up --build
+```
+
+Ouvrez l'application sur [http://localhost:8080](http://localhost:8080). Les e-mails locaux sont disponibles sur [http://localhost:8025](http://localhost:8025).
+
+Compte administrateur local par défaut :
+
+* **E-mail :** `admin@univ-pau.fr`
+* **Mot de passe :** `admin_password`
+
+Pour arrêter l'application :
+
+```bash
+docker compose down
+```
+
+---
+
+## ✅ Tests
+
+Tests du frontend :
+
+```bash
+cd frontend
+npm ci
+npm run test:unit -- --run
+```
+
+Tests du backend :
+
+```bash
+cd backend
+npm ci
+npm test -- --runInBand
+```

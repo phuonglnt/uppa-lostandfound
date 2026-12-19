@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -8,6 +9,8 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Claim, ClaimStatus } from '../entities/claim.entity';
 import { UserWarning } from '../entities/user-warning.entity';
+import { DeleteItemDto } from '../items/dto/delete-item.dto';
+import { UpdateItemDto } from '../items/dto/update-item.dto';
 import { MailService } from '../mail/mail.service';
 import { RejectClaimDto } from './dto/reject-claim.dto';
 import { RequestCorrectionDto } from './dto/request-correction.dto';
@@ -92,6 +95,136 @@ export class AdminService {
     private readonly warnings: Repository<UserWarning>,
     private readonly mail: MailService,
   ) {}
+
+  async updateItem(itemId: number, dto: UpdateItemDto) {
+    const changes: { column: string; value: string }[] = [];
+    if (dto.title !== undefined) changes.push({ column: 'title', value: dto.title });
+    if (dto.category !== undefined) changes.push({ column: 'category', value: dto.category });
+    if (dto.description !== undefined) {
+      changes.push({ column: 'description', value: dto.description });
+    }
+    if (dto.location !== undefined) changes.push({ column: 'location', value: dto.location });
+    if (dto.itemDate !== undefined) changes.push({ column: 'item_date', value: dto.itemDate });
+    if (dto.privateNote !== undefined) {
+      changes.push({ column: 'private_note', value: dto.privateNote });
+    }
+    if (changes.length === 0) {
+      throw new BadRequestException('Provide at least one field to update.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      const rows = await manager.query<
+        Pick<ModerationItemRow, 'id' | 'status'>[]
+      >('SELECT id, status FROM items WHERE id = ? FOR UPDATE', [itemId]);
+      const item = rows.at(0);
+      if (!item) {
+        throw new NotFoundException('No such item.');
+      }
+      if (!['PENDING', 'TO_CORRECT', 'VALIDATED'].includes(item.status)) {
+        throw new ConflictException(
+          `An item with status ${item.status} can no longer be edited.`,
+        );
+      }
+
+      const activeClaims = await manager.query<{ id: number }[]>(
+        `SELECT id FROM claims
+          WHERE item_id = ? AND status IN (?, ?, ?)
+          LIMIT 1 FOR UPDATE`,
+        [
+          itemId,
+          ClaimStatus.PENDING,
+          ClaimStatus.INFO_REQUESTED,
+          ClaimStatus.APPROVED,
+        ],
+      );
+      if (activeClaims.length > 0) {
+        throw new ConflictException(
+          'Resolve active requests before editing this declaration.',
+        );
+      }
+
+      const assignments = changes.map(({ column }) => `${column} = ?`);
+      await manager.query(
+        `UPDATE items
+            SET ${assignments.join(', ')}, status = 'PENDING', admin_feedback = NULL
+          WHERE id = ?`,
+        [...changes.map(({ value }) => value), itemId],
+      );
+    });
+
+    this.logger.log(
+      `Item ${itemId} edited by an administrator and returned to review`,
+    );
+    return { id: itemId, status: 'PENDING' as const };
+  }
+
+  async deleteItem(itemId: number, dto: DeleteItemDto) {
+    await this.dataSource.transaction(async (manager) => {
+      const rows = await manager.query<
+        Pick<ModerationItemRow, 'id' | 'status'>[]
+      >('SELECT id, status FROM items WHERE id = ? FOR UPDATE', [itemId]);
+      const item = rows.at(0);
+      if (!item) {
+        throw new NotFoundException('No such item.');
+      }
+      if (!['PENDING', 'TO_CORRECT', 'VALIDATED'].includes(item.status)) {
+        throw new ConflictException(
+          `An item with status ${item.status} cannot be removed.`,
+        );
+      }
+
+      const activeClaims = await manager.query<{ id: number }[]>(
+        `SELECT id FROM claims
+          WHERE item_id = ? AND status IN (?, ?, ?)
+          LIMIT 1 FOR UPDATE`,
+        [
+          itemId,
+          ClaimStatus.PENDING,
+          ClaimStatus.INFO_REQUESTED,
+          ClaimStatus.APPROVED,
+        ],
+      );
+      if (activeClaims.length > 0) {
+        throw new ConflictException(
+          'Remove or resolve active requests before removing this declaration.',
+        );
+      }
+
+      await manager.query(
+        `UPDATE items
+            SET status = 'DELETED', delete_reason = ?, admin_feedback = NULL
+          WHERE id = ?`,
+        [dto.reason, itemId],
+      );
+    });
+
+    this.logger.warn(
+      `Item ${itemId} removed by an administrator: ${dto.reason}`,
+    );
+    return { id: itemId, status: 'DELETED' as const };
+  }
+
+  async deleteClaim(claimId: number) {
+    await this.dataSource.transaction(async (manager) => {
+      const rows = await manager.query<
+        Pick<AdminClaimRow, 'id' | 'status'>[]
+      >('SELECT id, status FROM claims WHERE id = ? FOR UPDATE', [claimId]);
+      const claim = rows.at(0);
+      if (!claim) {
+        throw new NotFoundException('No such claim.');
+      }
+      if (claim.status === ClaimStatus.APPROVED) {
+        throw new ConflictException(
+          'An approved request cannot be deleted.',
+        );
+      }
+
+      await manager.query('DELETE FROM claims WHERE id = ?', [claimId]);
+    });
+
+    this.logger.warn(`Claim ${claimId} deleted by an administrator`);
+    return { id: claimId, deleted: true };
+  }
 
   async findItems(status: ItemStatus) {
     const rows = await this.dataSource.query<ModerationItemRow[]>(
@@ -341,35 +474,54 @@ export class AdminService {
       );
     }
 
-    const contactRows = await this.dataSource.query<ApprovalContactRow[]>(
-      `SELECT i.title, i.type AS item_type, i.status AS item_status,
-              owner.email AS owner_email,
-              claimant.email AS claimant_email
-         FROM claims c
-         JOIN items i         ON i.id = c.item_id
-         JOIN users owner     ON owner.id = i.user_id
-         JOIN users claimant  ON claimant.id = c.claimant_id
-        WHERE c.id = ?`,
-      [claimId],
-    );
-    const contact = contactRows.at(0);
-    if (!contact) {
-      throw new NotFoundException('No such claim.');
-    }
+    // Lock the item before the claim, matching admin edit/removal and claim
+    // creation. A handoff cannot race with either operation.
+    const contact = await this.dataSource.transaction(async (manager) => {
+      const itemRows = await manager.query<
+        Pick<ModerationItemRow, 'id' | 'status'>[]
+      >('SELECT id, status FROM items WHERE id = ? FOR UPDATE', [claim.itemId]);
+      const item = itemRows.at(0);
+      if (!item) {
+        throw new NotFoundException('No such item.');
+      }
+      if (item.status !== 'VALIDATED') {
+        throw new ConflictException(
+          `This item is ${item.status} and can no longer be awarded.`,
+        );
+      }
 
-    // Guards against approving a second claim on an object already handed
-    // over. The claim status check above does not cover it: a claim can sit on
-    // PENDING while the item was closed through another claim.
-    if (contact.item_status !== 'VALIDATED') {
-      throw new ConflictException(
-        `This item is ${contact.item_status} and can no longer be awarded.`,
+      const claimRows = await manager.query<
+        Pick<AdminClaimRow, 'id' | 'status'>[]
+      >('SELECT id, status FROM claims WHERE id = ? FOR UPDATE', [claimId]);
+      const currentClaim = claimRows.at(0);
+      if (!currentClaim) {
+        throw new NotFoundException('No such claim.');
+      }
+      if (currentClaim.status !== ClaimStatus.PENDING) {
+        throw new ConflictException(
+          `A claim with status ${currentClaim.status} cannot be approved.`,
+        );
+      }
+
+      const contactRows = await manager.query<ApprovalContactRow[]>(
+        `SELECT i.title, i.type AS item_type, i.status AS item_status,
+                owner.email AS owner_email,
+                claimant.email AS claimant_email
+           FROM claims c
+           JOIN items i         ON i.id = c.item_id
+           JOIN users owner     ON owner.id = i.user_id
+           JOIN users claimant  ON claimant.id = c.claimant_id
+          WHERE c.id = ?`,
+        [claimId],
       );
-    }
+      const contact = contactRows.at(0);
+      if (!contact) {
+        throw new NotFoundException('No such claim.');
+      }
 
-    // One transaction for the three writes. Without it a crash between them
-    // could leave the claim APPROVED while the item stays open for claims, or
-    // two students both holding an approved claim on the same object.
-    await this.dataSource.transaction(async (manager) => {
+      // One transaction for the three writes. Without it a crash between them
+      // could leave the claim APPROVED while the item stays open for claims,
+      // or two students both holding an approved claim on the same object.
       await manager.update(Claim, claimId, {
         status: ClaimStatus.APPROVED,
         rejectionReason: null,
@@ -390,6 +542,7 @@ export class AdminService {
             AND status IN ('PENDING', 'INFO_REQUESTED')`,
         [claim.itemId, claimId],
       );
+      return contact;
     });
 
     this.logger.log(`Claim ${claimId} approved, item ${claim.itemId} closed`);

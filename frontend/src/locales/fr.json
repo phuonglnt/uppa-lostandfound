@@ -29,7 +29,7 @@
     "title": "Créer un compte",
     "intro": "Seules les adresses universitaires peuvent être utilisées.",
     "email": "Adresse universitaire",
-    "emailHint": "L'adresse doit se terminer par @univ-pau.fr",
+    "emailHint": "L'adresse doit se terminer par {'@'}univ-pau.fr",
     "password": "Mot de passe",
     "passwordHint": "Au moins 10 caractères",
     "submitting": "Création…",
@@ -207,7 +207,21 @@
     "correctionAsked": "Correction demandée",
     "correctionLabel": "Demander une correction",
     "correctionHint": "L'étudiant lit ce texte : il doit lui dire quoi faire.",
-    "correctionPlaceholder": "Dites ce qui doit changer : photos illisibles, lieu manquant…"
+    "correctionPlaceholder": "Dites ce qui doit changer : photos illisibles, lieu manquant…",
+    "editItem": "Modifier la déclaration",
+    "saveChanges": "Enregistrer les modifications",
+    "cancelEdit": "Annuler",
+    "editSaved": "Modifications enregistrées. La déclaration est renvoyée dans la file de vérification.",
+    "deleteReason": "Motif de suppression",
+    "deleteReasonPlaceholder": "Pourquoi cette déclaration doit-elle être supprimée ?",
+    "deleteReasonHint": "10 caractères minimum. Traitez ou supprimez d'abord les demandes en cours.",
+    "deleteItem": "Supprimer la déclaration",
+    "itemDeleted": "Déclaration supprimée.",
+    "deleteClaim": "Supprimer la demande",
+    "deleteClaimConfirm": "Supprimer définitivement cette demande ? Cette action est irréversible.",
+    "confirmDeleteClaim": "Supprimer définitivement",
+    "claimDeleted": "Demande supprimée.",
+    "approvedClaimProtected": "Les demandes approuvées ne peuvent pas être supprimées."
   },
   "users": {
     "title": "Comptes",
@@ -239,6 +253,16 @@
   },
   "common": {
     "loading": "Chargement…"
+  },
+  "handoff": {
+    "prompt": "Après votre rencontre, indiquez ce qui s'est passé.",
+    "returned": "Confirmer la remise de l'objet",
+    "notReturned": "L'objet n'a pas été remis — rouvrir l'annonce",
+    "saving": "Enregistrement…",
+    "notReturnedReason": "La personne n'a pas confirmé qu'il s'agissait de son objet lors de la remise.",
+    "returnedNotice": "La remise est confirmée. L'objet est marqué comme récupéré.",
+    "reopenedNotice": "L'objet n'a pas été remis. L'annonce est publiée à nouveau et les autres demandes en attente ont été rouvertes.",
+    "error": "Impossible d'enregistrer le résultat de la remise."
   },
   "status": {
     "PENDING": "En attente",

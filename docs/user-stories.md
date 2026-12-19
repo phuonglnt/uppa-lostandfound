@@ -26,6 +26,6 @@
 13. As a student who finds an item listed as lost, I can report where and when I found it. After an administrator approves the report, the system emails the lost item's owner's contact details to me, and the item no longer appears in the public list.
 
 ## Closure
-14. As the student who found the item, I confirm that the item has been returned to the right person. The item's status changes to "recovered".
+14. As the student who found the item, I confirm that the item has been returned to the right person. The item's status changes to "recovered". If the other person says the item is not theirs and it has not been handed over, I can return the item to the public list; its status changes back to "validated".
 15. As a student, I can delete my item with a reason, only if no request has been validated, or if the item is already marked "recovered".
 

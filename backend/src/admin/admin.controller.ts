@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -16,6 +17,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { UserRole } from '../entities/user.entity';
+import { DeleteItemDto } from '../items/dto/delete-item.dto';
+import { UpdateItemDto } from '../items/dto/update-item.dto';
 import { AdminService } from './admin.service';
 import { RejectClaimDto } from './dto/reject-claim.dto';
 import { RequestCorrectionDto } from './dto/request-correction.dto';
@@ -43,6 +46,24 @@ export class AdminController {
   @Patch('items/:id/validate')
   validateItem(@Param('id', ParseIntPipe) id: number) {
     return this.adminService.validateItem(id);
+  }
+
+  // PATCH /api/admin/items/:id
+  @Patch('items/:id')
+  updateItem(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateItemDto,
+  ) {
+    return this.adminService.updateItem(id, dto);
+  }
+
+  // DELETE /api/admin/items/:id
+  @Delete('items/:id')
+  deleteItem(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DeleteItemDto,
+  ) {
+    return this.adminService.deleteItem(id, dto);
   }
 
   // PATCH /api/admin/items/:id/request-correction
@@ -114,5 +135,11 @@ export class AdminController {
     @Body() dto: RejectClaimDto,
   ) {
     return this.adminService.rejectClaim(id, dto);
+  }
+
+  // Approved requests are part of the handoff history and cannot be deleted.
+  @Delete('claims/:id')
+  deleteClaim(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.deleteClaim(id);
   }
 }

@@ -32,6 +32,7 @@ export interface MyClaim {
   itemTitle: string
   itemCategory: string
   itemType: 'LOST' | 'FOUND'
+  itemStatus: ItemStatus
   status: ClaimStatus
   proofDescription: string
   adminQuestion: string | null

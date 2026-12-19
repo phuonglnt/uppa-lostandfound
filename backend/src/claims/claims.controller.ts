@@ -12,6 +12,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ClaimsService } from './claims.service';
 import { CreateClaimDto } from './dto/create-claim.dto';
+import { HandoffOutcomeDto } from './dto/handoff-outcome.dto';
 import { ReplyClaimDto } from './dto/reply-claim.dto';
 
 // Every route here needs a signed-in student, so the guard goes on the class
@@ -26,10 +27,7 @@ export class ClaimsController {
   // The claimant is read from the token, never from the body: @CurrentUser
   // returns the payload JwtAuthGuard attached after checking the signature.
   @Post()
-  create(
-    @Body() dto: CreateClaimDto,
-    @CurrentUser('sub') claimantId: number,
-  ) {
+  create(@Body() dto: CreateClaimDto, @CurrentUser('sub') claimantId: number) {
     return this.claimsService.create(dto, claimantId);
   }
 
@@ -40,6 +38,18 @@ export class ClaimsController {
   @Get('mine')
   findMine(@CurrentUser('sub') claimantId: number) {
     return this.claimsService.findMine(claimantId);
+  }
+
+  // The student who found the item records whether it was actually handed
+  // over. For a LOST item this is the report author; for a FOUND item it is
+  // the declaration author.
+  @Patch('items/:itemId/outcome')
+  recordHandoffOutcome(
+    @Param('itemId', ParseIntPipe) itemId: number,
+    @Body() dto: HandoffOutcomeDto,
+    @CurrentUser('sub') userId: number,
+  ) {
+    return this.claimsService.recordHandoffOutcome(itemId, dto.outcome, userId);
   }
 
   // PATCH /api/claims/:id/reply

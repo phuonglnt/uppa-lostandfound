@@ -29,7 +29,7 @@
     "title": "Create an account",
     "intro": "Only university addresses can register.",
     "email": "University email",
-    "emailHint": "Must end in @univ-pau.fr",
+    "emailHint": "Must end in {'@'}univ-pau.fr",
     "password": "Password",
     "passwordHint": "At least 10 characters",
     "submitting": "Creating…",
@@ -207,7 +207,21 @@
     "correctionAsked": "Correction asked for",
     "correctionLabel": "Ask for a correction instead",
     "correctionHint": "The student sees this text, so it has to tell them what to do.",
-    "correctionPlaceholder": "Say what has to change: unreadable photos, missing location…"
+    "correctionPlaceholder": "Say what has to change: unreadable photos, missing location…",
+    "editItem": "Edit declaration",
+    "saveChanges": "Save changes",
+    "cancelEdit": "Cancel",
+    "editSaved": "Changes saved. The declaration is back in the review queue.",
+    "deleteReason": "Reason for removal",
+    "deleteReasonPlaceholder": "Why is this declaration being removed?",
+    "deleteReasonHint": "At least 10 characters. Resolve or remove active requests first.",
+    "deleteItem": "Remove declaration",
+    "itemDeleted": "Declaration removed.",
+    "deleteClaim": "Delete request",
+    "deleteClaimConfirm": "Permanently delete this request? This cannot be undone.",
+    "confirmDeleteClaim": "Delete permanently",
+    "claimDeleted": "Request deleted.",
+    "approvedClaimProtected": "Approved requests cannot be deleted."
   },
   "users": {
     "title": "Accounts",
@@ -239,6 +253,16 @@
   },
   "common": {
     "loading": "Loading…"
+  },
+  "handoff": {
+    "prompt": "After meeting in person, report what happened.",
+    "returned": "Confirm the item was handed over",
+    "notReturned": "The item was not handed over — reopen the listing",
+    "saving": "Saving…",
+    "notReturnedReason": "Ownership was not confirmed when the item was presented.",
+    "returnedNotice": "The handoff is confirmed. The item is marked as recovered.",
+    "reopenedNotice": "The item was not handed over. The listing is public again and other waiting requests have reopened.",
+    "error": "Could not record the handoff outcome."
   },
   "status": {
     "PENDING": "Awaiting review",

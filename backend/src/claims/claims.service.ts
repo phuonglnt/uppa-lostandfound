@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,8 +9,14 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Claim, ClaimStatus } from '../entities/claim.entity';
+import { ItemStatus } from '../entities/item.entity';
 import { CreateClaimDto } from './dto/create-claim.dto';
+import { HandoffOutcome } from './dto/handoff-outcome.dto';
 import { ReplyClaimDto } from './dto/reply-claim.dto';
+
+const COMPETING_APPROVAL_REASON = 'Another claim on this item was approved.';
+const NOT_RETURNED_REASON =
+  'The item was not handed over because ownership was not confirmed.';
 
 // The handful of item columns the claim rules need. Read with a raw query
 // rather than through an entity, because the items table belongs to the other
@@ -35,6 +42,7 @@ interface MyClaimRow {
   created_at: Date;
   updated_at: Date;
   item_type: 'LOST' | 'FOUND';
+  item_status: ItemStatus;
   item_title: string;
   item_category: string;
 }
@@ -51,66 +59,68 @@ export class ClaimsService {
   ) {}
 
   async create(dto: CreateClaimDto, claimantId: number) {
-    // Parameterised query: the "?" is sent separately from the value, so a
-    // crafted itemId cannot be read as SQL. Never build this by string
-    // concatenation.
-    const rows = await this.dataSource.query<ItemRow[]>(
-      'SELECT id, type, status, user_id FROM items WHERE id = ?',
-      [dto.itemId],
-    );
-    const item = rows.at(0);
-
-    if (!item) {
-      throw new NotFoundException('No such item.');
-    }
-
-    // PENDING means an admin has not reviewed the declaration yet. A
-    // validated found item accepts ownership claims; a validated lost item
-    // accepts reports from people who found it.
-    if (item.status !== 'VALIDATED') {
-      throw new BadRequestException(
-        'This item is not open for claims or finding reports at the moment.',
+    return this.dataSource.transaction(async (manager) => {
+      // Share the item lock with admin edit/removal so a request cannot slip
+      // in after the declaration has been closed or sent back for review.
+      const rows = await manager.query<ItemRow[]>(
+        'SELECT id, type, status, user_id FROM items WHERE id = ? FOR UPDATE',
+        [dto.itemId],
       );
-    }
+      const item = rows.at(0);
 
-    if (item.user_id === claimantId) {
-      throw new BadRequestException(
-        'You cannot submit a request on an item you declared yourself.',
+      if (!item) {
+        throw new NotFoundException('No such item.');
+      }
+
+      // PENDING means an admin has not reviewed the declaration yet. A
+      // validated found item accepts ownership claims; a validated lost item
+      // accepts reports from people who found it.
+      if (item.status !== 'VALIDATED') {
+        throw new BadRequestException(
+          'This item is not open for claims or finding reports at the moment.',
+        );
+      }
+
+      if (item.user_id === claimantId) {
+        throw new BadRequestException(
+          'You cannot submit a request on an item you declared yourself.',
+        );
+      }
+
+      const claims = manager.getRepository(Claim);
+      // One request per person per item. Extra detail belongs in claimantReply,
+      // not in a duplicate claim or finding report.
+      const existing = await claims.findOne({
+        where: { itemId: dto.itemId, claimantId },
+      });
+      if (existing) {
+        throw new ConflictException(
+          'You have already submitted a request for this item.',
+        );
+      }
+
+      const claim = await claims.save(
+        claims.create({
+          itemId: dto.itemId,
+          claimantId,
+          proofDescription: dto.proofDescription,
+          status: ClaimStatus.PENDING,
+        }),
       );
-    }
 
-    // One request per person per item. Extra detail belongs in claimantReply,
-    // not in a duplicate claim or finding report.
-    const existing = await this.claims.findOne({
-      where: { itemId: dto.itemId, claimantId },
+      this.logger.log(
+        `${item.type === 'LOST' ? 'Finding report' : 'Claim'} ${claim.id} filed on item ${claim.itemId}`,
+      );
+
+      // The item owner's identity is never returned here. It is shared only
+      // after an administrator approves the claim or finding report.
+      return {
+        id: claim.id,
+        itemId: claim.itemId,
+        status: claim.status,
+        createdAt: claim.createdAt,
+      };
     });
-    if (existing) {
-      throw new ConflictException(
-        'You have already submitted a request for this item.',
-      );
-    }
-
-    const claim = await this.claims.save(
-      this.claims.create({
-        itemId: dto.itemId,
-        claimantId,
-        proofDescription: dto.proofDescription,
-        status: ClaimStatus.PENDING,
-      }),
-    );
-
-    this.logger.log(
-      `${item.type === 'LOST' ? 'Finding report' : 'Claim'} ${claim.id} filed on item ${claim.itemId}`,
-    );
-
-    // The item owner's identity is never returned here. It is shared only
-    // after an administrator approves the claim or finding report.
-    return {
-      id: claim.id,
-      itemId: claim.itemId,
-      status: claim.status,
-      createdAt: claim.createdAt,
-    };
   }
 
   async findMine(claimantId: number) {
@@ -124,6 +134,7 @@ export class ClaimsService {
               c.admin_question, c.claimant_reply, c.rejection_reason,
               c.created_at, c.updated_at,
               i.type AS item_type,
+              i.status AS item_status,
               i.title AS item_title, i.category AS item_category
          FROM claims c
          JOIN items i ON i.id = c.item_id
@@ -140,6 +151,7 @@ export class ClaimsService {
       itemTitle: row.item_title,
       itemCategory: row.item_category,
       itemType: row.item_type,
+      itemStatus: row.item_status,
       status: row.status,
       proofDescription: row.proof_description,
       adminQuestion: row.admin_question,
@@ -148,6 +160,90 @@ export class ClaimsService {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
+  }
+
+  async recordHandoffOutcome(
+    itemId: number,
+    outcome: HandoffOutcome,
+    userId: number,
+  ) {
+    const result = await this.dataSource.transaction(async (manager) => {
+      const itemRows = await manager.query<ItemRow[]>(
+        'SELECT id, type, status, user_id FROM items WHERE id = ? FOR UPDATE',
+        [itemId],
+      );
+      const item = itemRows.at(0);
+      if (!item) {
+        throw new NotFoundException('No such item.');
+      }
+      if (item.status !== ItemStatus.CLAIMED) {
+        throw new ConflictException(
+          `This item is ${item.status} and has no pending handoff.`,
+        );
+      }
+
+      const claim = await manager.findOne(Claim, {
+        where: { itemId, status: ClaimStatus.APPROVED },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!claim) {
+        throw new ConflictException(
+          'This item has no approved request to complete.',
+        );
+      }
+
+      const finderId = item.type === 'FOUND' ? item.user_id : claim.claimantId;
+      if (finderId !== userId) {
+        throw new ForbiddenException(
+          'Only the student who found the item can record its handoff.',
+        );
+      }
+
+      if (outcome === HandoffOutcome.RETURNED) {
+        await manager.query('UPDATE items SET status = ? WHERE id = ?', [
+          ItemStatus.RECOVERED,
+          itemId,
+        ]);
+        return {
+          itemId,
+          itemStatus: ItemStatus.RECOVERED,
+          claimStatus: ClaimStatus.APPROVED,
+          rejectionReason: null,
+        };
+      }
+
+      await manager.query('UPDATE items SET status = ? WHERE id = ?', [
+        ItemStatus.VALIDATED,
+        itemId,
+      ]);
+      await manager.update(Claim, claim.id, {
+        status: ClaimStatus.REJECTED,
+        rejectionReason: NOT_RETURNED_REASON,
+      });
+      await manager.query(
+        `UPDATE claims
+            SET status = 'PENDING', rejection_reason = NULL
+          WHERE item_id = ?
+            AND id <> ?
+            AND status = 'REJECTED'
+            AND rejection_reason = ?`,
+        [itemId, claim.id, COMPETING_APPROVAL_REASON],
+      );
+
+      return {
+        itemId,
+        itemStatus: ItemStatus.VALIDATED,
+        claimStatus: ClaimStatus.REJECTED,
+        rejectionReason: NOT_RETURNED_REASON,
+      };
+    });
+
+    this.logger.log(
+      outcome === HandoffOutcome.RETURNED
+        ? `Item ${itemId} marked as recovered by user ${userId}`
+        : `Item ${itemId} reopened after an unsuccessful handoff by user ${userId}`,
+    );
+    return result;
   }
 
   async reply(claimId: number, dto: ReplyClaimDto, claimantId: number) {

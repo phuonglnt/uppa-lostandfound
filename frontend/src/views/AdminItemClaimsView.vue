@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
 import {
   approveClaim,
+  deleteAdminClaim,
   fetchItemClaims,
   rejectClaim,
   requestInfo,
@@ -25,6 +26,8 @@ const questions = ref<Record<number, string>>({})
 const rejections = ref<Record<number, string>>({})
 const busy = ref<Record<number, boolean>>({})
 const claimErrors = ref<Record<number, string>>({})
+const deleteConfirm = ref<Record<number, boolean>>({})
+const successMessage = ref('')
 
 const MINIMUM = 15
 
@@ -44,17 +47,34 @@ onMounted(load)
 // Approving rewrites several rows at once: the winner, the item, and every
 // rival claim. Rather than mirror that logic here and risk disagreeing with
 // the server, reload the whole screen from it.
-async function run(claim: AdminClaim, action: () => Promise<unknown>) {
+async function run(
+  claim: AdminClaim,
+  action: () => Promise<unknown>,
+  success?: string,
+): Promise<boolean> {
   claimErrors.value[claim.id] = ''
+  successMessage.value = ''
   busy.value[claim.id] = true
   try {
     await action()
+    successMessage.value = success ?? ''
     await load()
+    return true
   } catch (caught) {
     claimErrors.value[claim.id] = errorMessage(caught)
+    return false
   } finally {
     busy.value[claim.id] = false
   }
+}
+
+async function removeClaim(claim: AdminClaim) {
+  const removed = await run(
+    claim,
+    () => deleteAdminClaim(claim.id),
+    t('admin.claimDeleted'),
+  )
+  if (removed) delete deleteConfirm.value[claim.id]
 }
 
 const formatDate = (value: string) =>
@@ -68,6 +88,9 @@ const formatDate = (value: string) =>
 <template>
   <section>
     <p><RouterLink to="/admin">{{ t('admin.backToQueue') }}</RouterLink></p>
+    <p v-if="successMessage" class="notice notice-success" role="status">
+      {{ successMessage }}
+    </p>
 
     <p v-if="loading" class="loading" role="status">{{ t('common.loading') }}</p>
     <p v-else-if="error" class="notice notice-error">{{ error }}</p>
@@ -195,6 +218,40 @@ const formatDate = (value: string) =>
 
         <p v-else-if="claim.status === 'INFO_REQUESTED'" class="card-meta">
           {{ t('admin.waitingForAnswer') }}
+        </p>
+
+        <div v-if="claim.status !== 'APPROVED'" class="button-row">
+          <template v-if="deleteConfirm[claim.id]">
+            <span class="hint">{{ t('admin.deleteClaimConfirm') }}</span>
+            <button
+              type="button"
+              class="danger"
+              :disabled="busy[claim.id]"
+              @click="removeClaim(claim)"
+            >
+              {{ t('admin.confirmDeleteClaim') }}
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="busy[claim.id]"
+              @click="deleteConfirm[claim.id] = false"
+            >
+              {{ t('admin.cancelEdit') }}
+            </button>
+          </template>
+          <button
+            v-else
+            type="button"
+            class="danger"
+            :disabled="busy[claim.id]"
+            @click="deleteConfirm[claim.id] = true"
+          >
+            {{ t('admin.deleteClaim') }}
+          </button>
+        </div>
+        <p v-else class="card-meta">
+          {{ t('admin.approvedClaimProtected') }}
         </p>
       </article>
     </template>

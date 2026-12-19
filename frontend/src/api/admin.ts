@@ -60,6 +60,25 @@ export async function requestCorrection(itemId: number, reason: string) {
   return data
 }
 
+export interface AdminItemUpdate {
+  title: string
+  category: string
+  description: string
+  location: string
+  itemDate: string
+  privateNote: string
+}
+
+export async function updateAdminItem(itemId: number, changes: AdminItemUpdate) {
+  const { data } = await api.patch(`/admin/items/${itemId}`, changes)
+  return data
+}
+
+export async function deleteAdminItem(itemId: number, reason: string) {
+  const { data } = await api.delete(`/admin/items/${itemId}`, { data: { reason } })
+  return data
+}
+
 export async function fetchItemClaims(itemId: number): Promise<ItemClaims> {
   const { data } = await api.get<ItemClaims>(`/admin/items/${itemId}/claims`)
   return data
@@ -84,6 +103,11 @@ export async function rejectClaim(claimId: number, reason: string) {
   const { data } = await api.patch(`/admin/claims/${claimId}/reject`, {
     reason,
   })
+  return data
+}
+
+export async function deleteAdminClaim(claimId: number) {
+  const { data } = await api.delete(`/admin/claims/${claimId}`)
   return data
 }
 

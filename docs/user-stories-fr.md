@@ -26,5 +26,5 @@
 13. En tant qu'étudiant qui trouve un objet déclaré perdu, je peux signaler où et quand je l'ai trouvé. Après validation par un administrateur, le système m'envoie les coordonnées de la personne qui a déclaré l'objet perdu, et l'annonce disparaît de la liste publique.
 
 ## Clôture
-14. En tant qu'étudiant ayant trouvé l'objet, je confirme que l'objet a été rendu à la bonne personne. L'objet passe au statut "récupéré".
+14. En tant qu'étudiant ayant trouvé l'objet, je confirme que l'objet a été rendu à la bonne personne. L'objet passe au statut "récupéré". Si l'autre personne indique que l'objet n'est pas à elle et qu'il n'a pas été remis, je peux republier l'annonce ; son statut repasse à "validé".
 15. En tant qu'étudiant, je peux supprimer mon objet avec une raison, seulement si aucune demande n'est validée, ou si l'objet est déjà marqué "récupéré".

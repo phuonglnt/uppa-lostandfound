@@ -2,7 +2,13 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
-import { fetchMyClaims, replyToClaim } from '@/api/claims'
+import {
+  fetchMyClaims,
+  HANDOFF_NOT_RETURNED_REASON,
+  recordHandoffOutcome,
+  replyToClaim,
+  type HandoffOutcome,
+} from '@/api/claims'
 import type { MyClaim } from '@/api/types'
 import StatusBadge from '@/components/StatusBadge.vue'
 
@@ -17,6 +23,8 @@ const error = ref('')
 const drafts = ref<Record<number, string>>({})
 const sending = ref<Record<number, boolean>>({})
 const replyErrors = ref<Record<number, string>>({})
+const handoffBusy = ref<Record<number, boolean>>({})
+const handoffErrors = ref<Record<number, string>>({})
 
 const MINIMUM = 10
 
@@ -52,6 +60,22 @@ async function sendReply(claim: MyClaim) {
   }
 }
 
+async function recordOutcome(claim: MyClaim, outcome: HandoffOutcome) {
+  handoffErrors.value[claim.id] = ''
+  handoffBusy.value[claim.id] = true
+
+  try {
+    const updated = await recordHandoffOutcome(claim.itemId, outcome)
+    claim.itemStatus = updated.itemStatus
+    claim.status = updated.claimStatus
+    claim.rejectionReason = updated.rejectionReason
+  } catch (caught) {
+    handoffErrors.value[claim.id] = errorMessage(caught, t('handoff.error'))
+  } finally {
+    handoffBusy.value[claim.id] = false
+  }
+}
+
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(locale.value, {
     day: 'numeric',
@@ -77,6 +101,13 @@ const formatDate = (value: string) =>
       <div class="card-header">
         <h2>{{ claim.itemTitle }}</h2>
         <StatusBadge :status="claim.status" />
+        <StatusBadge
+          v-if="
+            claim.itemStatus === 'RECOVERED' ||
+            claim.rejectionReason === HANDOFF_NOT_RETURNED_REASON
+          "
+          :status="claim.itemStatus"
+        />
       </div>
       <p class="card-meta">
         {{ claim.itemCategory }} ·
@@ -127,11 +158,52 @@ const formatDate = (value: string) =>
       </form>
 
       <p v-if="claim.status === 'REJECTED' && claim.rejectionReason" class="notice notice-error">
-        <strong>{{ t('myClaims.rejectionReason') }}</strong> {{ claim.rejectionReason }}
+        <strong>{{ t('myClaims.rejectionReason') }}</strong>
+        {{
+          claim.rejectionReason === HANDOFF_NOT_RETURNED_REASON
+            ? t('handoff.notReturnedReason')
+            : claim.rejectionReason
+        }}
       </p>
       <p v-if="claim.status === 'APPROVED'" class="notice notice-success">
         {{ t(claim.itemType === 'LOST' ? 'myClaims.foundReportApproved' : 'myClaims.approved') }}
       </p>
+      <p
+        v-if="claim.status === 'APPROVED' && claim.itemStatus === 'RECOVERED'"
+        class="notice notice-success"
+      >
+        {{ t('handoff.returnedNotice') }}
+      </p>
+      <p v-if="claim.rejectionReason === HANDOFF_NOT_RETURNED_REASON" class="notice notice-info">
+        {{ t('handoff.reopenedNotice') }}
+      </p>
+      <div
+        v-if="
+          claim.status === 'APPROVED' && claim.itemType === 'LOST' && claim.itemStatus === 'CLAIMED'
+        "
+      >
+        <p class="notice notice-info">{{ t('handoff.prompt') }}</p>
+        <p v-if="handoffErrors[claim.id]" class="notice notice-error">
+          {{ handoffErrors[claim.id] }}
+        </p>
+        <div class="button-row">
+          <button
+            type="button"
+            :disabled="handoffBusy[claim.id]"
+            @click="recordOutcome(claim, 'RETURNED')"
+          >
+            {{ handoffBusy[claim.id] ? t('handoff.saving') : t('handoff.returned') }}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="handoffBusy[claim.id]"
+            @click="recordOutcome(claim, 'NOT_RETURNED')"
+          >
+            {{ t('handoff.notReturned') }}
+          </button>
+        </div>
+      </div>
     </article>
   </section>
 </template>

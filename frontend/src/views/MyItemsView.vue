@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/api/client'
+import { recordHandoffOutcome, type HandoffOutcome } from '@/api/claims'
 import { deleteItem, fetchMyItems, replaceItemPhotos } from '@/api/items'
 import type { MyItem } from '@/api/types'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -15,6 +16,7 @@ const reasons = ref<Record<number, string>>({})
 const busy = ref<Record<number, boolean>>({})
 const itemErrors = ref<Record<number, string>>({})
 const photoMessages = ref<Record<number, string>>({})
+const handoffMessages = ref<Record<number, string>>({})
 const MINIMUM = 10
 
 async function load() {
@@ -73,6 +75,23 @@ async function replacePhotos(item: MyItem, event: SubmitEvent) {
   }
 }
 
+async function recordOutcome(item: MyItem, outcome: HandoffOutcome) {
+  itemErrors.value[item.id] = ''
+  handoffMessages.value[item.id] = ''
+  busy.value[item.id] = true
+  try {
+    const updated = await recordHandoffOutcome(item.id, outcome)
+    item.status = updated.itemStatus
+    handoffMessages.value[item.id] = t(
+      outcome === 'RETURNED' ? 'handoff.returnedNotice' : 'handoff.reopenedNotice',
+    )
+  } catch (caught) {
+    itemErrors.value[item.id] = errorMessage(caught, t('handoff.error'))
+  } finally {
+    busy.value[item.id] = false
+  }
+}
+
 const formatDate = (v: string) =>
   new Date(v).toLocaleDateString(locale.value, { day: 'numeric', month: 'long', year: 'numeric' })
 </script>
@@ -119,6 +138,25 @@ const formatDate = (v: string) =>
 
       <p v-if="itemErrors[item.id]" class="notice notice-error">{{ itemErrors[item.id] }}</p>
       <p v-if="photoMessages[item.id]" role="status">{{ photoMessages[item.id] }}</p>
+      <p v-if="handoffMessages[item.id]" class="notice notice-success">
+        {{ handoffMessages[item.id] }}
+      </p>
+      <div v-if="item.type === 'FOUND' && item.status === 'CLAIMED'">
+        <p class="notice notice-info">{{ t('handoff.prompt') }}</p>
+        <div class="button-row">
+          <button type="button" :disabled="busy[item.id]" @click="recordOutcome(item, 'RETURNED')">
+            {{ busy[item.id] ? t('handoff.saving') : t('handoff.returned') }}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="busy[item.id]"
+            @click="recordOutcome(item, 'NOT_RETURNED')"
+          >
+            {{ t('handoff.notReturned') }}
+          </button>
+        </div>
+      </div>
 
       <form v-if="item.status === 'PENDING' || item.status === 'TO_CORRECT'"
             @submit.prevent="replacePhotos(item, $event)">
@@ -134,8 +172,8 @@ const formatDate = (v: string) =>
         <button type="submit" :disabled="busy[item.id]">{{ t('myDeclarations.replacePhotosButton') }}</button>
       </form>
 
-      <!-- A handed-over object cannot be withdrawn: the backend answers 409,
-           so the control is not offered. -->
+      <!-- A claimed object cannot be withdrawn: the backend answers 409, so
+           the control is not offered. A recovered object can be withdrawn. -->
       <template v-if="item.status !== 'CLAIMED'">
         <label class="field">
           <span>{{ t('myDeclarations.withdraw') }}</span>
